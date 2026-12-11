@@ -169,7 +169,8 @@ const VTIMEZONE = [
 ];
 
 const compactDate = (iso: string) => iso.replace(/-/g, "");
-const compactTime = (clock: string) => clock.replace(":", "").padStart(4, "0") + "00";
+// An end of 24:00 (from older saved blocks) is written as 23:59:59: hour 24 is invalid in RFC 5545.
+const compactTime = (clock: string) => (clock === "24:00" ? "235959" : clock.replace(":", "").padStart(4, "0") + "00");
 
 function escapeText(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");

@@ -46,6 +46,15 @@ function PlanPageInner() {
   const ids = isViewingShared ? sharedIds : savedIds;
 
   const courses = usePlanCourses(ids);
+  // Drop saved ids the catalog no longer knows (renamed or removed courses, or
+  // a mistyped shared link that was saved). Otherwise they count toward the
+  // plan but have no row to remove them from.
+  useEffect(() => {
+    if (isViewingShared || !courses || courses.length === ids.length) return;
+    const known = new Set(courses.map((c) => c.id));
+    const kept = ids.filter((id) => known.has(id));
+    if (kept.length < ids.length) replace(kept);
+  }, [courses, ids, isViewingShared, replace]);
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
   const [locked, setLocked] = useState<Record<string, string[]>>({});
 
@@ -98,7 +107,7 @@ function PlanPageInner() {
             {isViewingShared ? "Shared plan" : `My ${TERM_LABEL} plan`}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {ready ? `${ids.length} course${ids.length === 1 ? "" : "s"} · ${credits} credits` : "Loading…"}
+            {ready && courses ? `${courses.length} course${courses.length === 1 ? "" : "s"} · ${credits} credits` : "Loading…"}
           </p>
         </div>
         <div className="flex items-center gap-2">

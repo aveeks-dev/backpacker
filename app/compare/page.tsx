@@ -11,7 +11,7 @@ import {
   type Course,
 } from "@/lib/courses";
 import { InstructorLinks } from "@/components/instructor-links";
-import { formatMeetings, sectionSummary } from "@/lib/format";
+import { firstParam, formatMeetings, sectionSummary } from "@/lib/format";
 import { CompareSearch } from "./_components/compare-search";
 
 export const metadata: Metadata = {
@@ -21,11 +21,11 @@ export const metadata: Metadata = {
 
 const MAX_COMPARE = 4;
 
-type SearchParams = Promise<{ ids?: string }>;
+type SearchParams = Promise<{ ids?: string | string[] }>;
 
 export default async function ComparePage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const ids = parseIds(sp.ids);
+  const ids = parseIds(firstParam(sp.ids));
   const courses = getCoursesById(ids).slice(0, MAX_COMPARE);
 
   return (

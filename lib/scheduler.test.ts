@@ -126,3 +126,15 @@ test("real Winter 2027 data: a typical CS semester generates quickly", () => {
   }
   console.log(`real data: ${result.explored} schedules found${result.truncated ? " (capped)" : ""} in ${ms.toFixed(0)}ms`);
 });
+
+test("pinning one lecture still pairs it only with its own labs", () => {
+  const chem = course("chem-130", [
+    section("100", "LEC", "MWF", "09:00", "10:00"),
+    section("200", "LEC", "MWF", "11:00", "12:00"),
+    section("101", "DIS", "T", "09:00", "10:00"),
+    section("201", "DIS", "Th", "09:00", "10:00"),
+  ]);
+  const { schedules } = generateSchedules([chem], { allowedSections: { "chem-130": ["200", "101", "201"] } });
+  const picked = schedules.flatMap((s) => s.bundles.flatMap((b) => numbers(b.alternatives)));
+  assert.deepEqual([...new Set(picked)], ["200+201"]);
+});

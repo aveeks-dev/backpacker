@@ -28,7 +28,7 @@ export function componentLabel(component: string): string {
 /** "13:30" -> "1:30pm", "09:00" -> "9am" */
 export function formatClock(clock: string): string {
   const [h, m] = clock.split(":").map(Number);
-  const period = h < 12 ? "am" : "pm";
+  const period = h < 12 || h >= 24 ? "am" : "pm";
   const hour = h % 12 === 0 ? 12 : h % 12;
   return m === 0 ? `${hour}${period}` : `${hour}:${String(m).padStart(2, "0")}${period}`;
 }
@@ -78,3 +78,15 @@ export const LEVEL_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "500", label: "500 — Capstone / Grad" },
   { value: "600", label: "600+ — Graduate" },
 ];
+
+/** Next.js passes a repeated query key (?q=a&q=b) as an array; keep the first. */
+export function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** Flatten every query param to a single string. */
+export function singleParams<T extends Record<string, string | string[] | undefined>>(sp: T): { [K in keyof T]?: string } {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(sp)) out[k] = firstParam(v);
+  return out as { [K in keyof T]?: string };
+}

@@ -8,7 +8,8 @@ import { toMinutes } from "@/lib/scheduler";
 
 const DAYS: Day[] = ["M", "T", "W", "Th", "F", "S", "Su"];
 // Every 15 minutes from 6am to midnight.
-const TIMES = Array.from({ length: (24 - 6) * 4 + 1 }, (_, i) => 6 * 60 + i * 15).map((m) =>
+// 6:00am to 11:45pm. Ending at 24:00 would be an invalid time in .ics files.
+const TIMES = Array.from({ length: (24 - 6) * 4 }, (_, i) => 6 * 60 + i * 15).map((m) =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`,
 );
 const SUGGESTIONS = ["Work", "Practice", "Club meeting", "Gym", "Lunch", "Commute"];

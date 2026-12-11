@@ -11,7 +11,7 @@ import {
   isOffered,
   type Course,
 } from "@/lib/courses";
-import { sectionSummary } from "@/lib/format";
+import { sectionSummary, singleParams } from "@/lib/format";
 import { Filters } from "./_components/filters";
 import { SavedCourses } from "./_components/saved-courses";
 
@@ -22,18 +22,21 @@ export const metadata: Metadata = {
 
 const PAGE_SIZE = 32;
 
+type Param = string | string[];
 type SearchParams = Promise<{
-  q?: string;
-  school?: string;
-  department?: string;
-  credits?: string;
-  level?: string;
-  offered?: string;
-  page?: string;
+  q?: Param;
+  school?: Param;
+  department?: Param;
+  credits?: Param;
+  level?: Param;
+  offered?: Param;
+  page?: Param;
 }>;
 
 export default async function CoursesPage({ searchParams }: { searchParams: SearchParams }) {
-  const sp = await searchParams;
+  const raw = singleParams(await searchParams);
+  // Ignore a level that isn't a number (e.g. ?level=abc) instead of hiding every course.
+  const sp = { ...raw, level: raw.level && /^\d+$/.test(raw.level) ? raw.level : undefined };
   const all = getAllCourses();
   const filtered = filterCourses(all, sp);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

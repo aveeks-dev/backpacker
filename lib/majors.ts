@@ -1848,17 +1848,62 @@ export type RequirementStatus = {
  * math requirements need two different math courses.
  */
 export function evaluate(major: Major, progress: Progress): RequirementStatus[] {
-  const available = new Set(progress.completed);
-  return major.requirements.map((requirement) => {
+  const chosen = assignCourses(major.requirements, progress.completed);
+  return major.requirements.map((requirement, i) => {
     if (requirement.anyOf) {
-      const option = requirement.anyOf.find((ids) => ids.every((id) => available.has(id)));
-      if (option) option.forEach((id) => available.delete(id));
+      const option = chosen[i];
       return { requirement, done: !!option, usedCourses: option ?? [], progress: 0 };
     }
     const target = requirement.target ?? 0;
     const amount = Math.min(progress.openProgress[requirement.id] ?? 0, target);
     return { requirement, done: amount >= target, usedCourses: [], progress: amount };
   });
+}
+
+/**
+ * Picks which completed courses satisfy which requirements, using each course
+ * at most once, so that as many requirements as possible are met. A greedy
+ * first-match can waste a course: if BIO 207 fits groups 1 and 2 but BIO 225
+ * fits only group 1, 225 should go to group 1 and 207 to group 2.
+ *
+ * Depth-first search, trying options in listed order, with a bound that
+ * prunes branches that can't beat the best so far. Requirement lists are
+ * small, and a step cap keeps the worst case bounded (falling back to the
+ * best assignment found, which is never worse than greedy).
+ */
+function assignCourses(requirements: Requirement[], completed: string[]): (string[] | null)[] {
+  const have = new Set(completed);
+  // Only options the student has fully completed matter.
+  const options = requirements.map((r) => (r.anyOf ? r.anyOf.filter((ids) => ids.every((id) => have.has(id))) : []));
+  const n = requirements.length;
+  const remaining = new Array<number>(n + 1).fill(0);
+  for (let i = n - 1; i >= 0; i--) remaining[i] = remaining[i + 1] + (options[i].length > 0 ? 1 : 0);
+
+  const choice: (string[] | null)[] = new Array(n).fill(null);
+  let best: (string[] | null)[] = new Array(n).fill(null);
+  let bestCount = -1;
+  const used = new Set<string>();
+  let steps = 0;
+
+  const search = (i: number, count: number) => {
+    if (++steps > 200_000 || count + remaining[i] <= bestCount) return;
+    if (i === n) {
+      bestCount = count;
+      best = [...choice];
+      return;
+    }
+    for (const option of options[i]) {
+      if (option.some((id) => used.has(id))) continue;
+      option.forEach((id) => used.add(id));
+      choice[i] = option;
+      search(i + 1, count + 1);
+      choice[i] = null;
+      option.forEach((id) => used.delete(id));
+    }
+    search(i + 1, count);
+  };
+  search(0, 0);
+  return best;
 }
 
 export function percentComplete(statuses: RequirementStatus[]): number {

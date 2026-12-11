@@ -202,3 +202,12 @@ test("core required courses exist in the real Winter 2027 or catalog data", () =
   }
   for (const id of ["eecs-280", "eecs-281", "math-115", "econ-101", "stats-250"]) assert.ok(known.has(id));
 });
+
+test("courses are assigned to satisfy as many requirements as possible", () => {
+  const major = getMajor("lsa-biology")!;
+  const completed = ["biology-207", "biology-225"];
+  const done = evaluate(major, { completed, openProgress: {} })
+    .filter((s) => s.requirement.id === "group-1" || s.requirement.id === "group-2")
+    .map((s) => s.done);
+  assert.deepEqual(done, [true, true]);
+});

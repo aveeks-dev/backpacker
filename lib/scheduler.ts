@@ -115,32 +115,41 @@ function belongsTo(sectionNumber: string, group: string): boolean {
 
 /** Every valid combination of one section per component, before merging. */
 function sectionCombos(course: SchedulableCourse, allowed?: string[]): ScheduleSection[][] {
-  const sections = course.sections.filter(
-    (s) => !SKIPPED_COMPONENTS.has(s.component) && (!allowed || allowed.includes(s.number)),
+  const group = (list: ScheduleSection[]) => {
+    const map = new Map<string, ScheduleSection[]>();
+    for (const s of list) {
+      if (!map.has(s.component)) map.set(s.component, []);
+      map.get(s.component)!.push(s);
+    }
+    return map;
+  };
+  // Whether a course uses linked sections is a property of the whole course,
+  // so decide it before narrowing to the allowed sections. Otherwise picking
+  // lecture 200 hides lectures 100/300, and labs 1xx would look unlinked.
+  const all = group(course.sections.filter((s) => !SKIPPED_COMPONENTS.has(s.component)));
+  const byComponent = group(
+    course.sections.filter((s) => !SKIPPED_COMPONENTS.has(s.component) && (!allowed || allowed.includes(s.number))),
   );
-  const byComponent = new Map<string, ScheduleSection[]>();
-  for (const s of sections) {
-    if (!byComponent.has(s.component)) byComponent.set(s.component, []);
-    byComponent.get(s.component)!.push(s);
-  }
   if (byComponent.size === 0) return [];
 
   // The lecture (or whichever component comes first) anchors linking.
-  const components = [...byComponent.keys()].sort((a, b) =>
+  const components = [...all.keys()].sort((a, b) =>
     a === "LEC" ? -1 : b === "LEC" ? 1 : a.localeCompare(b),
   );
   const [primary, ...secondary] = components;
+  if (secondary.some((comp) => !byComponent.has(comp)) || !byComponent.has(primary)) return [];
   const primaries = byComponent.get(primary)!;
 
   // Linking applies only if every primary has a group and every secondary
-  // section falls into one of those groups.
-  const groups = primaries.map((p) => linkGroup(p.number));
+  // section falls into one of those groups (judged on the full course).
+  const allGroups = all.get(primary)!.map((p) => linkGroup(p.number));
   const linked =
     secondary.length > 0 &&
-    groups.every((g) => g !== null) &&
+    allGroups.every((g) => g !== null) &&
     secondary.every((comp) =>
-      byComponent.get(comp)!.every((s) => groups.some((g) => belongsTo(s.number, g!))),
+      all.get(comp)!.every((s) => allGroups.some((g) => belongsTo(s.number, g!))),
     );
+  const groups = primaries.map((p) => linkGroup(p.number));
 
   const combos: ScheduleSection[][] = [];
   for (let i = 0; i < primaries.length; i++) {

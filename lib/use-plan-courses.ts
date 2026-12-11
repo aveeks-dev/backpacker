@@ -12,7 +12,10 @@ export function usePlanCourses(ids: string[]): Course[] | null {
     if (!key) return;
     const controller = new AbortController();
     fetch(`/api/courses?ids=${encodeURIComponent(key)}`, { signal: controller.signal })
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`courses request failed: ${res.status}`);
+        return res.json();
+      })
       .then((data: { courses: Course[] }) => setLoaded({ key, courses: data.courses }))
       .catch(() => {});
     return () => controller.abort();
