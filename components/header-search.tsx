@@ -31,7 +31,7 @@ export function HeaderSearch() {
   }
 
   return (
-    <form onSubmit={submit} className="hidden flex-1 sm:flex sm:max-w-md">
+    <form onSubmit={submit} className="hidden flex-1 lg:flex lg:max-w-xs">
       <input
         id="header-search-input"
         type="search"
@@ -39,7 +39,7 @@ export function HeaderSearch() {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Find a course — press /"
         aria-label="Search courses"
-        className="w-full rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white placeholder:text-slate-400 focus:border-maize focus:outline-none"
+        className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-michigan placeholder:text-slate-500 focus:border-central focus:bg-white focus:outline-none"
       />
     </form>
   );

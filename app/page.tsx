@@ -2,22 +2,25 @@ import Link from "next/link";
 import { CURRENT_TERM, getAllCourses, getCourse, getDepartments, isOffered, type Course } from "@/lib/courses";
 import { PROGRAMS, getProgram, hasFullPlan, type Program } from "@/lib/major-directory";
 import { generateSchedules, toMinutes, type GeneratedSchedule, type Interval } from "@/lib/scheduler";
+import { zoneOf } from "@/lib/campus";
 
-// A typical first-year load, scheduled by the real generator between 9am and
-// 5pm, picking a week with time to walk between buildings.
-const EXAMPLE_COURSES = ["math-115", "econ-101", "psych-111", "english-125"];
+// A first-year engineering load, which splits time between Central and North
+// campus. Scheduled by the real generator between 9am and 5pm, leaving time
+// for the bus between campuses.
+const EXAMPLE_COURSES = ["math-115", "engr-100", "chem-130", "eecs-183"];
 const MIN_BREAK = 60; // minutes between classes on the same day
 const MAX_PER_DAY = 3;
-const TONES = ["bg-maize text-michigan", "bg-white text-michigan", "bg-sky-200 text-michigan", "bg-emerald-200 text-michigan"];
+// Blocks are coloured by campus, the same colours the schedule pages use.
+const CAMPUS_TONE = { north: "bg-north text-michigan", central: "bg-central text-white", other: "bg-slate-300 text-michigan" };
 const SHORT: Record<string, string> = { LEC: "Lecture", DIS: "Discussion", LAB: "Lab", REC: "Recitation", SEM: "Seminar" };
 const DAY_INDEX: Record<string, number> = { M: 0, T: 1, W: 2, Th: 3, F: 4 };
 
-type ExampleBlock = { key: string; code: string; kind: string; day: number; start: number; end: number; tone: string };
+type ExampleBlock = { key: string; code: string; kind: string; room: string; day: number; start: number; end: number; tone: string };
 
 function exampleWeek(): { blocks: ExampleBlock[]; total: number; truncated: boolean } {
   const courses = EXAMPLE_COURSES.map(getCourse).filter((c): c is Course => c !== undefined && c.sections.length > 0);
   const result = generateSchedules(courses, {
-    preferences: { preferLateStart: true, earliestStart: "09:00", latestEnd: "17:00" },
+    preferences: { preferLateStart: true, earliestStart: "09:00", latestEnd: "17:00", avoidTightTransfers: true },
     maxExplored: 500_000,
     limit: 5000,
   });
@@ -36,7 +39,8 @@ function exampleWeek(): { blocks: ExampleBlock[]; total: number; truncated: bool
             day: DAY_INDEX[d],
             start: toMinutes(m.start) / 60,
             end: toMinutes(m.end) / 60,
-            tone: TONES[courses.indexOf(course) % TONES.length],
+            room: m.location ?? "",
+            tone: CAMPUS_TONE[(zoneOf(m.location ?? "") as "north" | "central") ?? "other"] ?? CAMPUS_TONE.other,
           });
         }),
       );
@@ -58,9 +62,15 @@ function isSpreadOut(schedule: GeneratedSchedule): boolean {
 const FEATURED = ["cs-eng", "cs-lsa", "econ-lsa", "lsa-psychology-general-social-science", "ross-school-of-business-bachelor-of-business-administration", "engineering-mechanical-engineering", "lsa-biology", "nursing-bachelor-of-science-in-nursing"];
 
 const STEPS = [
-  { title: "Tell us your major", body: "Pick your program and mark what you've already taken, including AP and transfer credit." },
-  { title: "See what's left", body: "Get your remaining requirements, a four-year layout, and what makes sense next term." },
-  { title: "Build the schedule", body: "Termtrail tries every section combination and ranks the ones that fit your week, or you pick sections yourself on the calendar." },
+  { title: "Pick your major", body: "Mark what you've taken, including AP and transfer credit." },
+  { title: "See what's left", body: "Your remaining requirements, laid out over four years." },
+  { title: "Build next term", body: "Every section combination that fits your week, with time to get between campuses." },
+];
+
+const TOOLS = [
+  { href: "/fits", title: "What fits", body: "Your week is set and you want one more class. See every course that still fits around it." },
+  { href: "/friends", title: "Friends", body: "Swap week links to see free time you share and classes you're both in. No accounts." },
+  { href: "/calendar", title: "Calendar", body: "Pick sections by hand, block off work or practice, and export to Google Calendar." },
 ];
 
 export default function Home() {
@@ -70,53 +80,54 @@ export default function Home() {
 
   return (
     <main className="flex-1">
-      <section className="hero text-white">
-        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <section className="border-b border-slate-200 bg-white">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div>
-            <p className="inline-block rounded-full border border-maize/40 bg-maize/10 px-3 py-1 text-xs font-semibold text-maize">
-              {CURRENT_TERM.label} schedule is live
-            </p>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.05] text-white sm:text-6xl">
-              Know exactly what to take <span className="text-maize">next.</span>
+            <h1 className="max-w-[14ch] text-[2.6rem] leading-[1.02] font-extrabold tracking-tight sm:text-6xl">
+              Every class you need, in a week you can get to.
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-200">
-              Start with your major. Termtrail shows what you still need, lays out your four years, and finds every schedule that fits.
+            <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-slate-600">
+              Termtrail checks your U-M major, lays out your four years, and builds {CURRENT_TERM.label} schedules that leave time for the bus between Central and North.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/degree" className="rounded-md bg-maize px-6 py-3 font-semibold text-michigan transition-colors hover:bg-maize-dark">
-                Start with my major →
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/degree" className="rounded-md bg-maize px-5 py-3 font-bold text-michigan transition-colors hover:bg-maize-dark">
+                Start with my major
               </Link>
-              <Link href="/plan" className="rounded-md border border-white/25 px-6 py-3 font-semibold text-white transition-colors hover:bg-white/10">
+              <Link href="/plan" className="rounded-md border border-slate-300 px-5 py-3 font-bold text-michigan transition-colors hover:border-michigan">
                 I know my courses
               </Link>
             </div>
-            <p className="mt-5 text-sm text-slate-300">Free, with no account. Your plan stays in your browser.</p>
+            <p className="mt-5 text-sm text-slate-500">Free and no account. Your plan stays in your browser.</p>
           </div>
           <ExampleWeek {...exampleWeek()} />
         </div>
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-6">
-        <ol className="grid gap-4 md:grid-cols-3">
+        <h2 className="text-2xl">How it works</h2>
+        <ol className="relative mt-8 grid gap-8 md:grid-cols-3 md:gap-6">
+          <span aria-hidden="true" className="absolute top-[9px] right-[16%] left-[9px] hidden h-[3px] rounded bg-michigan md:block" />
           {STEPS.map((step, i) => (
-            <li key={step.title} className="rounded-md border border-slate-200 bg-white p-6">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-michigan font-display text-sm font-semibold text-maize">{i + 1}</span>
-              <h2 className="mt-4 text-lg font-semibold">{step.title}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">{step.body}</p>
+            <li key={step.title} className="relative pl-9 md:pl-0">
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 left-0 h-[21px] w-[21px] rounded-full border-[3px] border-michigan md:relative md:block ${i === STEPS.length - 1 ? "bg-maize" : "bg-white"}`}
+              />
+              <h3 className="text-lg md:mt-4">{step.title}</h3>
+              <p className="mt-1 max-w-[34ch] text-slate-600">{step.body}</p>
             </li>
           ))}
         </ol>
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-5 pb-6 sm:px-6">
-        <h2 className="text-2xl font-semibold">Four-year plans by major</h2>
-        <p className="mt-1 text-slate-600">Find any of {PROGRAMS.length} U-M programs. {PROGRAMS.filter(hasFullPlan).length} have full checklists and roadmaps so far, including:</p>
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURED.map(getProgram).filter((m): m is Program => m !== undefined && hasFullPlan(m)).map((m) => (
-            <li key={m.id}>
-              <Link href={`/degree?major=${m.id}`} className="block h-full rounded-md border border-slate-200 bg-white p-5 transition hover:border-michigan hover:shadow-sm">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{m.school}</div>
-                <div className="mt-1 font-display text-lg font-semibold">{m.name}</div>
+        <h2 className="text-2xl">More ways to plan</h2>
+        <ul className="mt-5 grid gap-x-8 border-t border-slate-200 sm:grid-cols-3">
+          {TOOLS.map((tool) => (
+            <li key={tool.href} className="border-b border-slate-200 sm:border-b-0">
+              <Link href={tool.href} className="group block py-5">
+                <span className="text-lg font-bold underline decoration-slate-300 decoration-2 underline-offset-4 group-hover:decoration-maize">{tool.title}</span>
+                <p className="mt-1 text-slate-600">{tool.body}</p>
               </Link>
             </li>
           ))}
@@ -124,12 +135,27 @@ export default function Home() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-6">
-        <form action="/courses" className="flex max-w-2xl gap-2 rounded-lg border border-slate-200 bg-white p-2">
-          <input id="home-search" name="q" type="search" placeholder="Search any course, like EECS 281" aria-label="Search courses" className="min-w-0 flex-1 rounded-md px-3 py-2.5" />
-          <button type="submit" className="rounded-md bg-michigan px-5 py-2.5 font-semibold text-white hover:bg-michigan-light">Search</button>
+        <h2 className="text-2xl">Four-year plans by major</h2>
+        <p className="mt-1 max-w-[70ch] text-slate-600">{PROGRAMS.filter(hasFullPlan).length} of {PROGRAMS.length} U-M programs have full checklists and roadmaps. Some of the most popular:</p>
+        <ul className="mt-5 grid gap-x-8 sm:grid-cols-2">
+          {FEATURED.map(getProgram).filter((m): m is Program => m !== undefined && hasFullPlan(m)).map((m) => (
+            <li key={m.id} className="border-b border-slate-200">
+              <Link href={`/degree?major=${m.id}`} className="flex items-baseline justify-between gap-4 py-3 hover:text-central">
+                <span className="font-bold">{m.name}</span>
+                <span className="text-right text-sm text-slate-500">{m.school}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-6">
+        <form action="/courses" className="flex max-w-2xl gap-2">
+          <input id="home-search" name="q" type="search" placeholder="Search any course, like EECS 281" aria-label="Search courses" className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2.5 focus:border-central focus:outline-none" />
+          <button type="submit" className="rounded-md bg-michigan px-5 py-2.5 font-bold text-white hover:bg-michigan-light">Search</button>
         </form>
-        <Link href="/courses?offered=1" className="mt-4 inline-block text-sm font-medium underline decoration-slate-300 underline-offset-4">
-          Browse {offeredCount.toLocaleString()} {CURRENT_TERM.label} courses across {subjects.length} subjects →
+        <Link href="/courses?offered=1" className="mt-4 inline-block text-sm font-semibold underline decoration-slate-300 underline-offset-4 hover:decoration-michigan">
+          Browse {offeredCount.toLocaleString()} {CURRENT_TERM.label} courses across {subjects.length} subjects
         </Link>
       </section>
     </main>
@@ -142,20 +168,20 @@ function ExampleWeek({ blocks, total, truncated }: { blocks: ExampleBlock[]; tot
   const last = Math.ceil(Math.max(...blocks.map((b) => b.end)));
   const hours = last - first;
   return (
-    <figure className="rounded-lg border border-white/15 bg-white/[0.07] p-4 backdrop-blur" aria-label={`Example ${CURRENT_TERM.label} schedule`}>
-      <figcaption className="mb-3 flex items-baseline justify-between gap-2 text-xs text-slate-300">
-        <span className="font-semibold text-white">Example first-year week</span>
-        <span className="text-right">
-          Picked from {total.toLocaleString()}
-          {truncated ? "+" : ""} schedules that fit 9 to 5, for an hour between classes
+    <figure className="rounded-lg border border-slate-200 bg-slate-50 p-4" aria-label={`Example ${CURRENT_TERM.label} schedule`}>
+      <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <span className="font-bold">A first-year engineer&apos;s week</span>
+        <span className="flex items-center gap-3 text-sm text-slate-600">
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-central" />Central</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-north ring-1 ring-michigan/30" />North</span>
         </span>
       </figcaption>
-      <div className="grid grid-cols-[28px_repeat(5,minmax(0,1fr))] gap-1 text-center text-[10px] text-slate-300">
+      <div className="grid grid-cols-[30px_repeat(5,minmax(0,1fr))] gap-1 text-center text-xs font-semibold text-slate-500">
         <div />
         {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => <div key={d}>{d}</div>)}
       </div>
-      <div className="mt-1 grid grid-cols-[28px_repeat(5,minmax(0,1fr))] gap-1" style={{ height: 320 }} aria-hidden="true">
-        <div className="relative text-right text-[9px] text-slate-400">
+      <div className="mt-1 grid grid-cols-[30px_repeat(5,minmax(0,1fr))] gap-1" style={{ height: 330 }} aria-hidden="true">
+        <div className="relative text-right text-[10px] text-slate-500">
           {Array.from({ length: hours }, (_, i) => first + i).map((h) => (
             <div key={h} className="absolute right-1" style={{ top: `${((h - first) / hours) * 100}%` }}>
               {h % 12 === 0 ? 12 : h % 12}
@@ -164,20 +190,25 @@ function ExampleWeek({ blocks, total, truncated }: { blocks: ExampleBlock[]; tot
           ))}
         </div>
         {[0, 1, 2, 3, 4].map((day) => (
-          <div key={day} className="relative rounded bg-white/[0.04]">
+          <div key={day} className="relative rounded-sm border-l border-slate-200">
             {blocks.filter((b) => b.day === day).map((b) => (
               <div
                 key={b.key}
-                className={`absolute inset-x-0.5 overflow-hidden rounded px-1 py-0.5 leading-tight ${b.tone}`}
+                title={`${b.code} ${b.kind}, ${b.room}`}
+                className={`absolute inset-x-0.5 overflow-hidden rounded-sm px-1 py-0.5 leading-tight ${b.tone}`}
                 style={{ top: `${((b.start - first) / hours) * 100}%`, height: `calc(${((b.end - b.start) / hours) * 100}% - 2px)` }}
               >
-                <div className="font-mono text-[9px] font-semibold leading-none sm:truncate sm:text-[10px] sm:leading-tight">{b.code}</div>
-                <div className="truncate text-[9px] opacity-75">{b.kind}</div>
+                <div className="text-[10px] font-bold leading-none sm:truncate sm:text-[11px] sm:leading-tight">{b.code}</div>
+                <div className="truncate text-[10px] opacity-80">{b.kind}</div>
               </div>
             ))}
           </div>
         ))}
       </div>
+      <p className="mt-3 text-sm text-slate-600">
+        Chosen from {total.toLocaleString()}
+        {truncated ? "+" : ""} schedules that fit 9 to 5 with time to get between campuses.
+      </p>
     </figure>
   );
 }

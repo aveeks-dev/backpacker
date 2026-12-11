@@ -78,7 +78,7 @@ function EmptyState() {
       <p className="mt-1 text-sm text-slate-600">Add up to 4 courses with the search box above.</p>
       {examples.length > 0 && (
         <div className="mt-5">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Try one of these</p>
+          <p className="text-xs text-slate-500">Try one of these</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {examples.map((pair) => (
               <Link
@@ -103,7 +103,7 @@ function CompareTable({ courses }: { courses: Course[] }) {
       <table className="w-full text-sm" style={{ minWidth: `${240 + cols * 220}px` }}>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50">
-            <th className="w-48 px-4 py-3 text-left text-xs uppercase tracking-wide text-slate-500" />
+            <th className="w-48 px-4 py-3 text-left text-xs text-slate-500" />
             {courses.map((c) => (
               <th key={c.id} className="px-4 py-4 text-left align-top">
                 <div className="flex items-start justify-between gap-2">
@@ -170,7 +170,7 @@ function Row({
 }) {
   return (
     <tr>
-      <th className="w-48 bg-slate-50 px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+      <th className="w-48 bg-slate-50 px-4 py-3 text-left text-xs font-medium text-slate-500">
         {label}
       </th>
       {courses.map((c) => (

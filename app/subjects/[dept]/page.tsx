@@ -69,7 +69,7 @@ export default async function SubjectPage({
       </div>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-semibold text-slate-500">
           Resources for {dept} students
         </h2>
         <ResourceList resources={resources} />
@@ -78,7 +78,7 @@ export default async function SubjectPage({
       {offered.length > 0 && (
         <section className="mt-10">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <h2 className="text-sm font-semibold text-slate-500">
               Offered in {CURRENT_TERM.label}
             </h2>
             {offered.length > SHOWN_OFFERED && (
@@ -110,7 +110,7 @@ export default async function SubjectPage({
       )}
 
       <section className="mt-10">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <h2 className="mb-3 text-sm font-semibold text-slate-500">
           Campus-wide resources
         </h2>
         <ResourceList resources={UNIVERSAL_RESOURCES} />
@@ -145,7 +145,7 @@ function ResourceList({ resources }: { resources: Resource[] }) {
 function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <div className="rounded-md border border-slate-200 bg-white p-4">
-      <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-xs text-slate-500">{label}</div>
       <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
       <div className="text-xs text-slate-500">{unit}</div>
     </div>

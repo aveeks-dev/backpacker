@@ -193,7 +193,7 @@ export default function CalendarPage() {
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-maize-dark">{TERM_DATES.label}</p>
+          <p className="text-xs font-semibold text-maize-dark">{TERM_DATES.label}</p>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-michigan sm:text-3xl">Weekly calendar</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             Pick the sections you want, then drag (or tap, on a phone) on the calendar to block off work, practice, or anything else.
@@ -298,7 +298,7 @@ export default function CalendarPage() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your time</h2>
+              <h2 className="text-xs font-semibold text-slate-500">Your time</h2>
               <button
                 onClick={() => setEditing({ block: { id: `b${Date.now().toString(36)}`, label: "", days: ["M", "W"], start: "12:00", end: "13:00" }, isNew: true })}
                 className="text-sm font-medium text-michigan hover:underline"
@@ -371,7 +371,7 @@ function Stat({ label, value, tone, hint }: { label: string; value: string; tone
   const color = tone === "bad" ? "text-rose-600" : tone === "warn" ? "text-amber-600" : tone === "good" ? "text-emerald-700" : "text-michigan";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-[11px] font-medium text-slate-500">{label}</div>
       <div className={`mt-0.5 font-display text-2xl font-semibold tabular-nums ${color}`}>{value}</div>
       {hint && <div className="text-[11px] text-amber-700">{hint}</div>}
     </div>
@@ -435,7 +435,7 @@ function CourseCard({
         const hidden = fits.length - shown.length;
         return (
           <div key={component} className="border-t border-slate-100 px-3 py-2">
-            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mb-1 text-[11px] font-semibold text-slate-500">
               {componentLabel(component)} <span className="font-normal normal-case">· {sections.length} option{sections.length === 1 ? "" : "s"}</span>
             </div>
             <ul className="space-y-1">

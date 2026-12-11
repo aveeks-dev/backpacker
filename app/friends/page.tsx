@@ -147,7 +147,7 @@ export default function FriendsPage() {
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-maize-dark">{TERM_DATES.label}</p>
+          <p className="text-xs font-semibold text-maize-dark">{TERM_DATES.label}</p>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-michigan sm:text-3xl">Friends</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             Swap week links with friends to see everyone&apos;s classes on one calendar, find time you&apos;re all free, and spot the
@@ -216,7 +216,7 @@ export default function FriendsPage() {
 
         <div className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Add a friend</h2>
+            <h2 className="text-xs font-semibold text-slate-500">Add a friend</h2>
             <p className="mt-1 text-sm text-slate-500">Paste one or more week links. Opening a link adds it too.</p>
             <form
               onSubmit={(e) => {
@@ -307,7 +307,7 @@ function FreeTogether({
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Free together</h2>
+        <h2 className="text-xs font-semibold text-slate-500">Free together</h2>
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <label className="flex items-center gap-1.5">
             At least
@@ -373,7 +373,7 @@ function ClassesInCommon({ people, byId, ready }: { people: Person[]; byId: Map<
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classes in common</h2>
+      <h2 className="text-xs font-semibold text-slate-500">Classes in common</h2>
       {!ready ? (
         <p className="mt-2 text-sm text-slate-500">Loading…</p>
       ) : (

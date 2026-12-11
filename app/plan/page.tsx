@@ -350,7 +350,7 @@ function ScheduleStats({ stats }: { stats: GenerateResult["schedules"][number]["
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-slate-200 bg-white p-3">
-      <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-[11px] text-slate-500">{label}</div>
       <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );
@@ -364,7 +364,7 @@ function PreferencesPanel({ prefs, onChange }: { prefs: Preferences; onChange: (
 
   return (
     <div className="space-y-3 rounded-md border border-slate-200 bg-white p-4 text-sm">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Preferences</div>
+      <div className="text-xs font-semibold text-slate-500">Preferences</div>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-xs text-slate-600">
           No class before

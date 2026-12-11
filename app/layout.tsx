@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Overpass } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteAnalytics } from "@/components/site-analytics";
 
-const sans = Instrument_Sans({
+// One family throughout. Overpass is based on Highway Gothic, the lettering
+// on US road and transit signs, which suits a site about getting around campus.
+const overpass = Overpass({
   variable: "--font-body",
-  subsets: ["latin"],
-});
-
-const display = Bricolage_Grotesque({
-  variable: "--font-heading",
-  subsets: ["latin"],
-});
-
-const mono = JetBrains_Mono({
-  variable: "--font-code",
   subsets: ["latin"],
 });
 
@@ -37,7 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${display.variable} ${mono.variable} h-full antialiased`}
+      className={`${overpass.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col text-michigan">
         <a href="#main-content" className="skip-link">Skip to content</a>

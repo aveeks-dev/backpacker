@@ -35,7 +35,7 @@ export default function SubjectsPage() {
       <div className="overflow-x-auto rounded-md border border-slate-200">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
               <th className="px-4 py-3 font-medium">Subject</th>
               <th className="px-4 py-3 font-medium">School / college</th>
               <th className="px-4 py-3 text-right font-medium">Courses</th>

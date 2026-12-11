@@ -180,7 +180,7 @@ function MajorPicker({ onPick }: { onPick: (id: string) => void }) {
                 onClick={() => onPick(p.id)}
                 className="flex h-full w-full flex-col rounded-md border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-michigan"
               >
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{p.school}</span>
+                <span className="text-[11px] font-semibold text-slate-500">{p.school}</span>
                 <span className="mt-1 font-display font-semibold text-michigan">{p.name}</span>
                 {!hasFullPlan(p) && (
                   <span className="mt-2 self-start rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Official requirements link only</span>
@@ -283,7 +283,7 @@ function Checklist({ major, profile, courses, setCourses, setOpenProgress, onDon
       <div className="mt-8 space-y-8">
         {groups.map(([group, items]) => (
           <div key={group}>
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{group}</h2>
+            <h2 className="mb-3 text-xs font-semibold text-slate-500">{group}</h2>
             <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white">
               {items.map((status) => (
                 <li key={status.requirement.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -332,7 +332,7 @@ function Checklist({ major, profile, courses, setCourses, setOpenProgress, onDon
         ))}
 
         <div>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Anything else you&apos;ve taken</h2>
+          <h2 className="mb-3 text-xs font-semibold text-slate-500">Anything else you&apos;ve taken</h2>
           <div className="rounded-md border border-slate-200 bg-white p-4">
             <div className="max-w-sm">
               <CourseSearch label="Add another completed course" placeholder="Search any course…" exclude={profile.completed} onPick={(c) => setCourses([c.id], true)} />
@@ -438,7 +438,7 @@ function NextSemester({ major, profile, courses }: { major: Major; profile: Prog
     <div className="mt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-semibold tracking-tight">What to take in {TERM_LABEL}</h2>
-        <Link href="/plan" className="text-sm font-medium underline underline-offset-4">Open schedule builder →</Link>
+        <Link href="/plan" className="text-sm font-medium underline underline-offset-4">Open schedule builder</Link>
       </div>
       <p className="mt-1 text-sm text-slate-500">Based on your plan order, what&apos;s offered next term, and EECS prerequisites from the Bulletin. Other subjects&apos; prerequisites aren&apos;t checked, so confirm them before registering.</p>
       {!result ? (
@@ -506,7 +506,7 @@ function BrowseLink({ href }: { href: string }) {
   return external ? (
     <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium underline">See options ↗</a>
   ) : (
-    <Link href={href} className="font-medium underline">See options →</Link>
+    <Link href={href} className="font-medium underline">See options</Link>
   );
 }
 
@@ -665,7 +665,7 @@ function Remaining({ statuses }: { statuses: RequirementStatus[] }) {
       <div className="mt-4 space-y-5">
         {groups.map(([group, items]) => (
           <div key={group}>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{group}</h3>
+            <h3 className="mb-2 text-xs font-semibold text-slate-500">{group}</h3>
             <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white text-sm">
               {items.map(({ requirement, done, progress }) => (
                 <li key={requirement.id} className="p-3">

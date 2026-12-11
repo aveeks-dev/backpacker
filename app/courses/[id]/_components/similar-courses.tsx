@@ -6,7 +6,7 @@ export function SimilarCourses({ similar }: { similar: Course[] }) {
   if (similar.length === 0) return null;
   return (
     <section className="mt-10">
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+      <h2 className="mb-3 text-sm font-semibold text-slate-500">
         Nearby courses in this subject
       </h2>
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
