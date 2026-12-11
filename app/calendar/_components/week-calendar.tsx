@@ -17,6 +17,7 @@ export type DrawItem = {
   kind: "section" | "block";
   conflict?: boolean;
   ghost?: boolean;
+  look?: string; // color classes, in place of the colorIndex/kind default
   onClick?: () => void;
 };
 
@@ -50,9 +51,10 @@ function layOut(items: DrawItem[]): Map<string, { lane: number; lanes: number }>
 
 /**
  * A Monday-Friday week (weekends appear when something is on them). Dragging
- * on an empty part of a day calls onCreate with the snapped time range.
+ * on an empty part of a day calls onCreate with the snapped time range;
+ * without onCreate the calendar is read-only.
  */
-export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate: (day: Day, start: number, end: number) => void }) {
+export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate?: (day: Day, start: number, end: number) => void }) {
   const days: Day[] = [...WEEKDAYS, ...(["S", "Su"] as Day[]).filter((d) => items.some((i) => i.day === d))];
   const startHour = Math.min(8, ...items.map((i) => Math.floor(i.start / 60)));
   const endHour = Math.max(20, ...items.map((i) => Math.ceil(i.end / 60)));
@@ -74,7 +76,7 @@ export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate:
     let end = Math.max(drag.from, drag.to);
     if (end - start < 30) end = Math.min(start + 60, 24 * 60);
     setDrag(null);
-    onCreate(drag.day, start, end);
+    onCreate?.(drag.day, start, end);
   };
 
   const top = (minute: number) => ((minute - startHour * 60) / 60) * PIXELS_PER_HOUR;
@@ -109,10 +111,10 @@ export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate:
                 ref={(el) => {
                   if (el) columns.current.set(d, el);
                 }}
-                className="relative cursor-crosshair border-l border-slate-100"
+                className={`relative border-l border-slate-100 ${onCreate ? "cursor-crosshair" : ""}`}
                 style={{ height }}
                 onPointerDown={(e) => {
-                  if (e.button !== 0 || e.target !== e.currentTarget) return;
+                  if (!onCreate || e.button !== 0 || e.target !== e.currentTarget) return;
                   const touch = e.pointerType === "touch";
                   if (!touch) e.currentTarget.setPointerCapture(e.pointerId);
                   const m = minuteAt(d, e.clientY);
@@ -142,9 +144,10 @@ export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate:
                     width: `calc(${100 / count}% - 4px)`,
                   };
                   const look =
-                    item.kind === "block"
+                    item.look ??
+                    (item.kind === "block"
                       ? "border-slate-400 bg-[repeating-linear-gradient(135deg,#eef2f7_0,#eef2f7_6px,#e2e8f0_6px,#e2e8f0_12px)] text-slate-700"
-                      : COLORS[item.colorIndex % COLORS.length];
+                      : COLORS[item.colorIndex % COLORS.length]);
                   return (
                     <button
                       key={item.key}

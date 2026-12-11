@@ -30,6 +30,7 @@ import { useCalendar } from "@/lib/use-calendar";
 import { usePlan } from "@/lib/use-plan";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { CourseSearch } from "@/components/course-search";
+import { ShareWeek } from "@/components/share-week";
 import { COLORS } from "@/app/plan/_components/schedule-grid";
 import { WeekCalendar, type DrawItem } from "./_components/week-calendar";
 import { BlockEditor, toClock } from "./_components/block-editor";
@@ -173,6 +174,8 @@ export default function CalendarPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Only courses still on the calendar go into a shared link.
+  const sharedPicks: Picks = Object.fromEntries(offered.filter((c) => (picks[c.id] ?? []).length > 0).map((c) => [c.id, picks[c.id]]));
   const pickedCount = Object.keys(picks).filter((id) => offered.some((c) => c.id === id)).length + blocks.length;
 
   return (
@@ -202,6 +205,7 @@ export default function CalendarPage() {
           >
             Add to my calendar (.ics)
           </button>
+          <ShareWeek picks={sharedPicks} blocks={blocks} />
           {pickedCount > 0 && (
             <button onClick={calendar.clear} className="px-2 text-sm text-slate-500 hover:text-rose-600">
               Clear
