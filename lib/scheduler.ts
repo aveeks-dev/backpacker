@@ -78,7 +78,7 @@ function meetingIntervals(meetings: ScheduleMeeting[]): Interval[] {
   );
 }
 
-function buildMask(intervals: Interval[]): Uint32Array {
+export function buildMask(intervals: Interval[]): Uint32Array {
   const mask = new Uint32Array(MASK_WORDS);
   for (const { day, start, end } of intervals) {
     const base = WEEK.indexOf(day) * WORDS_PER_DAY * 32;
@@ -92,7 +92,7 @@ function buildMask(intervals: Interval[]): Uint32Array {
   return mask;
 }
 
-function overlaps(a: Uint32Array, b: Uint32Array): boolean {
+export function overlaps(a: Uint32Array, b: Uint32Array): boolean {
   for (let i = 0; i < MASK_WORDS; i++) if (a[i] & b[i]) return true;
   return false;
 }
