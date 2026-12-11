@@ -5,8 +5,11 @@
 // linking. Bundles with identical meeting times are merged, then a
 // backtracking search picks one bundle per course, pruning on time
 // conflicts with a per-day bitset. Results are ranked by user preferences.
+// Optionally, schedules that leave too little time to get between campuses
+// are rejected (see campus.ts).
 // Imports must stay relative (no "@/") so plain Node can run the tests.
 
+import { findTightTransitions, isTight, sectionStops, zoneOf, type Stop, type TightTransition, type Zone } from "./campus.ts";
 import type { Day, ScheduleCourse, ScheduleMeeting, ScheduleSection } from "./registrar.ts";
 
 // The generator only needs a course's id and sections.
@@ -22,7 +25,12 @@ const SLOTS_PER_DAY = (24 * 60) / SLOT_MINUTES; // 288
 const WORDS_PER_DAY = Math.ceil(SLOTS_PER_DAY / 32); // 9
 const MASK_WORDS = WORDS_PER_DAY * WEEK.length;
 
-export type Interval = { day: Day; start: number; end: number }; // minutes from midnight
+// Minutes from midnight. zone is the campus, or null when it's unknown or
+// differs between the bundle's alternatives.
+export type Interval = { day: Day; start: number; end: number; zone: Zone | null };
+
+// An interval on a known campus, with the day as an index for fast checks.
+type ZonedInterval = { day: number; start: number; end: number; zone: Zone };
 
 export type Bundle = {
   courseId: string;
@@ -31,6 +39,7 @@ export type Bundle = {
   alternatives: ScheduleSection[][];
   intervals: Interval[];
   mask: Uint32Array;
+  zoned: ZonedInterval[];
 };
 
 export type Preferences = {
@@ -42,12 +51,22 @@ export type Preferences = {
   preferLateStart?: boolean;
   minimizeGaps?: boolean;
   minimizeDays?: boolean;
+  // Hard limit: no back-to-back classes on campuses too far apart to make
+  // it between them (Central to North in ten minutes).
+  avoidTightTransfers?: boolean;
 };
+
+/** A transfer between two of a schedule's meetings, pointing at the sections. */
+export type SectionRef = { courseId: string; section: ScheduleSection };
+export type Transfer = TightTransition<SectionRef>;
 
 export type GeneratedSchedule = {
   bundles: Bundle[];
   score: number;
   stats: { days: number; gapMinutes: number; earliestStart: number; latestEnd: number };
+  // Tight cross-campus transfers between the sections shown
+  // (alternatives[0]). Always empty when avoidTightTransfers is on.
+  transfers: Transfer[];
 };
 
 export type GenerateResult = {
@@ -74,11 +93,28 @@ export function toMinutes(clock: string): number {
 
 function meetingIntervals(meetings: ScheduleMeeting[]): Interval[] {
   return meetings.flatMap((m) =>
-    m.days.map((day) => ({ day, start: toMinutes(m.start), end: toMinutes(m.end) })),
+    m.days.map((day) => ({ day, start: toMinutes(m.start), end: toMinutes(m.end), zone: zoneOf(m.location) })),
   );
 }
 
-export function buildMask(intervals: Interval[]): Uint32Array {
+const byTime = (a: Interval, b: Interval) =>
+  WEEK.indexOf(a.day) - WEEK.indexOf(b.day) || a.start - b.start || a.end - b.end;
+
+/** Whether two sets of zoned intervals include a transfer too quick for the distance. */
+function tightBetween(a: ZonedInterval[], b: ZonedInterval[]): boolean {
+  for (const x of a)
+    for (const y of b)
+      if (
+        x.day === y.day &&
+        (x.end <= y.start
+          ? isTight(x.end, x.zone, y.start, y.zone)
+          : y.end <= x.start && isTight(y.end, y.zone, x.start, x.zone))
+      )
+        return true;
+  return false;
+}
+
+export function buildMask(intervals: Pick<Interval, "day" | "start" | "end">[]): Uint32Array {
   const mask = new Uint32Array(MASK_WORDS);
   for (const { day, start, end } of intervals) {
     const base = WEEK.indexOf(day) * WORDS_PER_DAY * 32;
@@ -178,9 +214,9 @@ function violatesHardLimits(intervals: Interval[], prefs: Preferences): boolean 
   );
 }
 
-function intervalKey(intervals: Interval[]): string {
+function intervalKey(intervals: Interval[], withZone: boolean): string {
   return intervals
-    .map((iv) => `${iv.day}${iv.start}-${iv.end}`)
+    .map((iv) => `${iv.day}${iv.start}-${iv.end}${withZone ? `@${iv.zone}` : ""}`)
     .sort()
     .join(",");
 }
@@ -192,8 +228,11 @@ export function buildBundles(
   allowed?: string[],
 ): Bundle[] {
   const byTimes = new Map<string, Bundle>();
+  // With travel checks on, sections at the same times in different
+  // buildings can't share a bundle, since only one may be reachable.
+  const splitByZone = !!prefs.avoidTightTransfers;
   for (const combo of sectionCombos(course, allowed)) {
-    const intervals = combo.flatMap((s) => meetingIntervals(s.meetings));
+    const intervals = combo.flatMap((s) => meetingIntervals(s.meetings)).sort(byTime);
     if (violatesHardLimits(intervals, prefs)) continue;
     const mask = buildMask(intervals);
     // Drop combos whose own sections overlap (lecture clashing with its lab).
@@ -204,12 +243,29 @@ export function buildBundles(
         selfConflict = overlaps(parts[i], parts[j]);
     if (selfConflict) continue;
 
-    const key = intervalKey(intervals);
+    const key = intervalKey(intervals, splitByZone);
     const existing = byTimes.get(key);
-    if (existing) existing.alternatives.push(combo);
-    else byTimes.set(key, { courseId: course.id, alternatives: [combo], intervals, mask });
+    if (existing) {
+      existing.alternatives.push(combo);
+      // Same times, sorted the same way, but maybe other buildings.
+      existing.intervals.forEach((iv, i) => {
+        if (iv.zone !== intervals[i].zone) iv.zone = null;
+      });
+    } else byTimes.set(key, { courseId: course.id, alternatives: [combo], intervals, mask, zoned: [] });
   }
-  return [...byTimes.values()];
+  const bundles = [...byTimes.values()];
+  for (const b of bundles)
+    b.zoned = b.intervals.flatMap((iv) => (iv.zone ? [{ day: WEEK.indexOf(iv.day), start: iv.start, end: iv.end, zone: iv.zone }] : []));
+  // A lecture on North right before its own lab on Central is no good either.
+  return splitByZone ? bundles.filter((b) => !tightBetween(b.zoned, b.zoned)) : bundles;
+}
+
+/** Tight transfers between the sections a schedule shows (each bundle's first alternative). */
+export function scheduleTransfers(bundles: Bundle[]): Transfer[] {
+  const stops: Stop<SectionRef>[] = bundles.flatMap((b) =>
+    b.alternatives[0].flatMap((section) => sectionStops(section, { courseId: b.courseId, section })),
+  );
+  return findTightTransitions(stops);
 }
 
 function scheduleStats(bundles: Bundle[]): GeneratedSchedule["stats"] {
@@ -251,6 +307,7 @@ function scoreSchedule(stats: GeneratedSchedule["stats"], bundles: Bundle[], pre
 export function generateSchedules(courses: SchedulableCourse[], options: GenerateOptions = {}): GenerateResult {
   const prefs = options.preferences ?? {};
   const maxExplored = options.maxExplored ?? 500_000;
+  const checkTravel = !!prefs.avoidTightTransfers;
   const limit = options.limit ?? 50;
 
   const perCourse = courses.map((c) => ({
@@ -278,7 +335,7 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
     if (depth === perCourse.length) {
       explored++;
       const stats = scheduleStats(chosen);
-      const candidate = { bundles: chosen, stats, score: scoreSchedule(stats, chosen, prefs) };
+      const candidate: GeneratedSchedule = { bundles: chosen, stats, score: scoreSchedule(stats, chosen, prefs), transfers: [] };
       if (best.length < limit || better(candidate, best[best.length - 1]) < 0) {
         let i = best.length;
         while (i > 0 && better(candidate, best[i - 1]) < 0) i--;
@@ -290,6 +347,7 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
     }
     for (const bundle of perCourse[depth].bundles) {
       if (overlaps(occupied, bundle.mask)) continue;
+      if (checkTravel && bundle.zoned.length > 0 && chosen.some((c) => tightBetween(c.zoned, bundle.zoned))) continue;
       for (let i = 0; i < MASK_WORDS; i++) occupied[i] |= bundle.mask[i];
       chosen.push(bundle);
       search(depth + 1);
@@ -302,9 +360,9 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
 
   // Present bundles in the order the user listed their courses.
   const order = new Map(courses.map((c, i) => [c.id, i]));
-  const schedules = best.map((s) => ({
-    ...s,
-    bundles: [...s.bundles].sort((a, b) => order.get(a.courseId)! - order.get(b.courseId)!),
-  }));
+  const schedules = best.map((s) => {
+    const bundles = [...s.bundles].sort((a, b) => order.get(a.courseId)! - order.get(b.courseId)!);
+    return { ...s, bundles, transfers: scheduleTransfers(bundles) };
+  });
   return { schedules, explored, truncated, impossible: [] };
 }

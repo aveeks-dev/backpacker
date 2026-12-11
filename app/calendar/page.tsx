@@ -29,8 +29,10 @@ import { generateSchedules } from "@/lib/scheduler";
 import { useCalendar } from "@/lib/use-calendar";
 import { usePlan } from "@/lib/use-plan";
 import { usePlanCourses } from "@/lib/use-plan-courses";
+import { findTightTransitions, sectionStops, zoneOf, ZONE_LABEL } from "@/lib/campus";
 import { CourseSearch } from "@/components/course-search";
 import { ShareWeek } from "@/components/share-week";
+import { TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
 import { COLORS } from "@/app/plan/_components/schedule-grid";
 import { WeekCalendar, type DrawItem } from "./_components/week-calendar";
 import { BlockEditor, toClock } from "./_components/block-editor";
@@ -64,6 +66,12 @@ export default function CalendarPage() {
     [offered, picks, blocks],
   );
   const conflicts = useMemo(() => conflictingKeys(placed), [placed]);
+  // Back-to-back picks on campuses too far apart to make it in time.
+  const transfers = useMemo(
+    () => findTightTransitions(offered.flatMap((c) => pickedSections(c, picks).flatMap((s) => sectionStops(s, { courseId: c.id, section: s })))),
+    [offered, picks],
+  );
+  const arrivals = arrivalNotes(transfers);
   const stats = weekStats(placed);
   const [minCredits, maxCredits] = offered.reduce(
     ([lo, hi], c) => {
@@ -84,6 +92,7 @@ export default function CalendarPage() {
           detail: s.meetings[0]?.location ?? "",
           colorIndex: colorOf.get(c.id) ?? 0,
           conflict: conflicts.has(item.key),
+          warning: arrivals.get(arrivalKey(c.id, s.number, item.day, item.start)),
           onClick: () => setFocused(c.id),
         });
       }
@@ -134,13 +143,15 @@ export default function CalendarPage() {
       allowed[c.id] = c.sections.filter((s) => !fixed.has(s.component) || mine.includes(s)).map((s) => s.number);
     }
     const busy = blocks.flatMap((b) => b.days.map((day) => ({ day, start: b.start, end: b.end })));
-    const result = generateSchedules(offered, {
-      preferences: { busy, minimizeGaps: true, preferLateStart: true },
-      allowedSections: allowed,
-      maxExplored: 300_000,
-      limit: 1,
-    });
-    const best = result.schedules[0];
+    // Leave time to get between campuses if possible, but don't insist.
+    const fill = (avoidTightTransfers: boolean) =>
+      generateSchedules(offered, {
+        preferences: { busy, minimizeGaps: true, preferLateStart: true, avoidTightTransfers },
+        allowedSections: allowed,
+        maxExplored: 300_000,
+        limit: 1,
+      }).schedules[0];
+    const best = fill(true) ?? fill(false);
     if (!best) {
       setNotice("Those courses can't all fit around your picked sections and time blocks. Try unpicking a section or moving a block.");
       return;
@@ -225,6 +236,7 @@ export default function CalendarPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-3">
+          <TransferWarnings transfers={transfers} codeOf={(id) => offered.find((c) => c.id === id)?.code ?? id} />
           <WeekCalendar items={drawn} onCreate={newBlock} />
           <p className="text-xs text-slate-500">
             Times come from the Registrar&apos;s {TERM_DATES.label} schedule. The calendar file repeats each class weekly from
@@ -447,7 +459,7 @@ function CourseCard({
                         <span className="font-semibold">{s.number}</span>
                         <span className={on ? "text-slate-200" : "text-slate-500"}> · {formatMeetings(s)}</span>
                         <span className={`block truncate ${on ? "text-slate-200" : "text-slate-500"}`}>
-                          {[s.instructors.join(", "), s.meetings[0]?.location].filter(Boolean).join(" · ") || `Class #${s.classNumber}`}
+                          {[s.instructors.join(", "), campusLocation(s)].filter(Boolean).join(" · ") || `Class #${s.classNumber}`}
                         </span>
                       </span>
                       {!on && !pairs && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">Doesn&apos;t pair</span>}
@@ -467,6 +479,13 @@ function CourseCard({
       })}
     </li>
   );
+}
+
+/** "1670 BBB (North)", or just the location when the campus is unknown. */
+function campusLocation(section: ScheduleSection): string {
+  const location = section.meetings[0]?.location ?? "";
+  const zone = zoneOf(location);
+  return zone ? `${location} (${ZONE_LABEL[zone]})` : location;
 }
 
 /** Whether a section would overlap anything else on the calendar, apart from the sections it would replace. */

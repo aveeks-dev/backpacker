@@ -6,8 +6,11 @@
 // Imports must stay relative (no "@/") so plain Node can run the tests.
 
 import type { Day, ScheduleSection } from "./registrar.ts";
-import { buildBundles, buildMask, overlaps, toMinutes, type Bundle, type Interval, type SchedulableCourse } from "./scheduler.ts";
+import { buildBundles, buildMask, overlaps, toMinutes, type Bundle, type SchedulableCourse } from "./scheduler.ts";
 import { componentLabel, formatMeetings, formatMinutes } from "./format.ts";
+
+/** A busy stretch of one day, in minutes since midnight. */
+export type Interval = { day: Day; start: number; end: number };
 
 export type FitCourse = SchedulableCourse & {
   code: string;

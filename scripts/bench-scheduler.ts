@@ -37,20 +37,30 @@ const courses = ids.map((id) => {
   return course;
 });
 
-const run = () => generateSchedules(courses, { preferences: { preferLateStart: true, minimizeGaps: true }, maxExplored: MAX_EXPLORED });
+function bench(label: string, avoidTightTransfers: boolean) {
+  const run = () =>
+    generateSchedules(courses, {
+      preferences: { preferLateStart: true, minimizeGaps: true, avoidTightTransfers },
+      maxExplored: MAX_EXPLORED,
+    });
 
-for (let i = 0; i < WARMUP; i++) run();
-const times: number[] = [];
-let result = run();
-for (let i = 0; i < RUNS; i++) {
-  const start = performance.now();
-  result = run();
-  times.push(performance.now() - start);
+  for (let i = 0; i < WARMUP; i++) run();
+  const times: number[] = [];
+  let result = run();
+  for (let i = 0; i < RUNS; i++) {
+    const start = performance.now();
+    result = run();
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  const pick = (q: number) => times[Math.min(times.length - 1, Math.floor(q * times.length))].toFixed(1);
+
+  console.log(`\n${label}`);
+  console.log(`  Valid schedules: ${result.explored.toLocaleString()}${result.truncated ? "+ (stopped at the cap)" : ""}`);
+  console.log(`  Time over ${RUNS} runs after ${WARMUP} warm-ups: min ${pick(0)} ms, median ${pick(0.5)} ms, p90 ${pick(0.9)} ms`);
 }
-times.sort((a, b) => a - b);
-const pick = (q: number) => times[Math.min(times.length - 1, Math.floor(q * times.length))].toFixed(1);
 
 console.log(`Courses: ${courses.map((c) => c.code).join(", ")} (${schedule.term})`);
-console.log(`Valid schedules: ${result.explored.toLocaleString()}${result.truncated ? "+ (stopped at the cap)" : ""}`);
-console.log(`Time over ${RUNS} runs after ${WARMUP} warm-ups: min ${pick(0)} ms, median ${pick(0.5)} ms, p90 ${pick(0.9)} ms`);
 console.log(`Machine: ${cpus()[0]?.model.trim() ?? "unknown CPU"}, Node ${process.version}`);
+bench("Time conflicts only", false);
+bench("With campus travel time checked (the Schedule page default)", true);
