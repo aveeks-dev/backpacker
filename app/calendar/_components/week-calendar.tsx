@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { DAY_LABELS, WEEKDAYS, formatMinutes } from "@/lib/format";
 import type { Day } from "@/lib/registrar";
-import { COLORS } from "@/app/plan/_components/schedule-grid";
+import { COLORS, TightBadge } from "@/app/plan/_components/schedule-grid";
 
 export type DrawItem = {
   key: string;
@@ -16,6 +16,7 @@ export type DrawItem = {
   colorIndex: number;
   kind: "section" | "block";
   conflict?: boolean;
+  warning?: string; // "10 min from North": too little time to get here from the class before
   ghost?: boolean;
   onClick?: () => void;
 };
@@ -145,24 +146,35 @@ export function WeekCalendar({ items, onCreate }: { items: DrawItem[]; onCreate:
                     item.kind === "block"
                       ? "border-slate-400 bg-[repeating-linear-gradient(135deg,#eef2f7_0,#eef2f7_6px,#e2e8f0_6px,#e2e8f0_12px)] text-slate-700"
                       : COLORS[item.colorIndex % COLORS.length];
+                  const ring = item.conflict
+                    ? "ring-2 ring-rose-500 ring-offset-1"
+                    : item.warning
+                      ? "ring-2 ring-amber-400 ring-offset-1"
+                      : "";
                   return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={item.onClick}
-                      title={`${item.title} · ${item.subtitle} · ${formatMinutes(item.start)}–${formatMinutes(item.end)}${item.detail ? ` · ${item.detail}` : ""}`}
-                      className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-left shadow-sm transition ${look} ${
-                        item.ghost ? "z-20 border-dashed opacity-80 shadow-md" : "z-10 hover:brightness-95"
-                      } ${item.conflict ? "ring-2 ring-rose-500 ring-offset-1" : ""}`}
-                      style={style}
-                    >
-                      <div className="truncate font-mono text-[10px] font-semibold">{item.title}</div>
-                      <div className="truncate text-[10px] leading-tight opacity-80">{item.subtitle}</div>
-                      <div className="truncate text-[10px] leading-tight opacity-70">
-                        {formatMinutes(item.start)}–{formatMinutes(item.end)}
-                      </div>
-                      {item.detail && <div className="truncate text-[10px] leading-tight opacity-70">{item.detail}</div>}
-                    </button>
+                    <Fragment key={item.key}>
+                      <button
+                        type="button"
+                        onClick={item.onClick}
+                        title={`${item.title} · ${item.subtitle} · ${formatMinutes(item.start)}–${formatMinutes(item.end)}${item.detail ? ` · ${item.detail}` : ""}${
+                          item.warning ? ` · Only ${item.warning}` : ""
+                        }`}
+                        className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-left shadow-sm transition ${look} ${
+                          item.ghost ? "z-20 border-dashed opacity-80 shadow-md" : "z-10 hover:brightness-95"
+                        } ${ring}`}
+                        style={style}
+                      >
+                        <div className="truncate font-mono text-[10px] font-semibold">{item.title}</div>
+                        <div className="truncate text-[10px] leading-tight opacity-80">{item.subtitle}</div>
+                        <div className="truncate text-[10px] leading-tight opacity-70">
+                          {formatMinutes(item.start)}–{formatMinutes(item.end)}
+                        </div>
+                        {item.detail && <div className="truncate text-[10px] leading-tight opacity-70">{item.detail}</div>}
+                      </button>
+                      {item.warning && (
+                        <TightBadge text={item.warning} top={style.top} right={`calc(${100 - ((lane + 1) / count) * 100}% + 6px)`} />
+                      )}
+                    </Fragment>
                   );
                 })}
 

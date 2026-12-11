@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatClock } from "@/lib/format";
 import type { Day } from "@/lib/registrar";
 import { toMinutes } from "@/lib/scheduler";
@@ -14,6 +15,7 @@ export type GridBlock = {
   start: string; // "HH:MM"
   end: string;
   colorIndex: number;
+  warning?: string; // "10 min from North": too little time to get here from the class before
 };
 
 const PIXELS_PER_HOUR = 56;
@@ -27,6 +29,21 @@ export const COLORS = [
   "border-sky-300 bg-sky-50 text-sky-900",
   "border-violet-300 bg-violet-50 text-violet-900",
 ];
+
+/**
+ * Sits on the top edge of a class that's hard to reach in time, right
+ * where the rushed trip from the class before happens.
+ */
+export function TightBadge({ text, top, right = "6px" }: { text: string; top: number; right?: string }) {
+  return (
+    <div
+      className="pointer-events-none absolute z-20 -translate-y-1/2 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[9px] font-semibold leading-[14px] text-amber-900 shadow-sm"
+      style={{ top, right }}
+    >
+      {text}
+    </div>
+  );
+}
 
 function formatHour(hour: number): string {
   return formatClock(`${hour}:00`);
@@ -75,18 +92,24 @@ export function ScheduleGrid({ blocks }: { blocks: GridBlock[] }) {
                   const top = ((toMinutes(b.start) - startHour * 60) / 60) * PIXELS_PER_HOUR;
                   const height = ((toMinutes(b.end) - toMinutes(b.start)) / 60) * PIXELS_PER_HOUR;
                   return (
-                    <div
-                      key={b.key}
-                      className={`absolute left-1 right-1 overflow-hidden rounded border px-2 py-1 ${COLORS[b.colorIndex % COLORS.length]}`}
-                      style={{ top, height }}
-                      title={`${b.code} ${componentLabel(b.component)} ${b.sectionNumber} · ${formatClock(b.start)}–${formatClock(b.end)} · ${b.location}`}
-                    >
-                      <div className="font-mono text-[10px] font-semibold">{b.code}</div>
-                      <div className="text-[10px] leading-tight opacity-80">
-                        {componentLabel(b.component)} {b.sectionNumber}
+                    <Fragment key={b.key}>
+                      <div
+                        className={`absolute left-1 right-1 overflow-hidden rounded border px-2 py-1 ${COLORS[b.colorIndex % COLORS.length]} ${
+                          b.warning ? "ring-2 ring-amber-400" : ""
+                        }`}
+                        style={{ top, height }}
+                        title={`${b.code} ${componentLabel(b.component)} ${b.sectionNumber} · ${formatClock(b.start)}–${formatClock(b.end)} · ${b.location}${
+                          b.warning ? ` · Only ${b.warning}` : ""
+                        }`}
+                      >
+                        <div className="font-mono text-[10px] font-semibold">{b.code}</div>
+                        <div className="text-[10px] leading-tight opacity-80">
+                          {componentLabel(b.component)} {b.sectionNumber}
+                        </div>
+                        <div className="truncate text-[10px] leading-tight opacity-70">{b.location}</div>
                       </div>
-                      <div className="truncate text-[10px] leading-tight opacity-70">{b.location}</div>
-                    </div>
+                      {b.warning && <TightBadge text={b.warning} top={top} />}
+                    </Fragment>
                   );
                 })}
             </div>

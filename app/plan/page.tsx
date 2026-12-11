@@ -5,13 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import type { Course } from "@/lib/courses";
 import type { Day, ScheduleSection } from "@/lib/registrar";
-import { generateSchedules, type GenerateResult, type Preferences } from "@/lib/scheduler";
+import { generateSchedules, toMinutes, type GenerateResult, type Preferences } from "@/lib/scheduler";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
 import { usePlan } from "@/lib/use-plan";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { replaceCalendarPicks } from "@/lib/use-calendar";
 import { CourseSearch } from "@/components/course-search";
 import { InstructorLinks } from "@/components/instructor-links";
+import { CampusTag, TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
+import { zoneOf } from "@/lib/campus";
 import { ScheduleGrid, type GridBlock } from "./_components/schedule-grid";
 import { ShareButton } from "./_components/share-button";
 
@@ -21,7 +23,7 @@ const MAX_COURSES = 8;
 // Keeps the page responsive: about half a second in the worst case.
 const MAX_EXPLORED = 300_000;
 
-const DEFAULT_PREFS: Preferences = { preferLateStart: true, minimizeGaps: true, minimizeDays: false };
+const DEFAULT_PREFS: Preferences = { preferLateStart: true, minimizeGaps: true, minimizeDays: false, avoidTightTransfers: true };
 
 export default function PlanPage() {
   return (
@@ -123,8 +125,15 @@ function PlanPageInner() {
               onIndex={setIndex}
               loading={courses === null}
               courses={offered}
+              travelChecked={!!prefs.avoidTightTransfers}
             />
             {schedule && <ScheduleStats stats={schedule.stats} />}
+            {schedule && (
+              <TransferWarnings
+                transfers={schedule.transfers}
+                codeOf={(id) => offered.find((c) => c.id === id)?.code ?? id}
+              />
+            )}
             {schedule && !isViewingShared && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-maize/60 bg-maize/10 px-4 py-2.5 text-sm text-slate-700">
                 <span>Want to choose sections yourself, add work or practice times, or export to your calendar?</span>
@@ -133,7 +142,7 @@ function PlanPageInner() {
                 </button>
               </div>
             )}
-            <ScheduleGrid blocks={schedule ? toBlocks(schedule.bundles, offered) : []} />
+            <ScheduleGrid blocks={schedule ? toBlocks(schedule, offered) : []} />
             <p className="text-xs text-slate-500">
               Section times come from the Registrar&apos;s {TERM_LABEL} schedule. Seats and
               restrictions aren&apos;t checked; confirm in Wolverine Access before registering.
@@ -204,10 +213,11 @@ function useGeneratedSchedules(courses: Course[], prefs: Preferences, locked: Re
   return { result: state.result, generating: stale };
 }
 
-function toBlocks(bundles: GenerateResult["schedules"][number]["bundles"], courses: Course[]): GridBlock[] {
+function toBlocks(schedule: GenerateResult["schedules"][number], courses: Course[]): GridBlock[] {
   const colorOf = new Map(courses.map((c, i) => [c.id, i]));
   const codeOf = new Map(courses.map((c) => [c.id, c.code]));
-  return bundles.flatMap((b) =>
+  const notes = arrivalNotes(schedule.transfers);
+  return schedule.bundles.flatMap((b) =>
     b.alternatives[0].flatMap((s) =>
       s.meetings.flatMap((m, mi) =>
         m.days.map((day) => ({
@@ -220,6 +230,7 @@ function toBlocks(bundles: GenerateResult["schedules"][number]["bundles"], cours
           start: m.start,
           end: m.end,
           colorIndex: colorOf.get(b.courseId) ?? 0,
+          warning: notes.get(arrivalKey(b.courseId, s.number, day, toMinutes(m.start))),
         })),
       ),
     ),
@@ -233,6 +244,7 @@ function ResultHeader({
   onIndex,
   loading,
   courses,
+  travelChecked,
 }: {
   result: GenerateResult | null;
   generating: boolean;
@@ -240,6 +252,7 @@ function ResultHeader({
   onIndex: (i: number) => void;
   loading: boolean;
   courses: Course[];
+  travelChecked: boolean;
 }) {
   if (loading) return <Notice>Loading courses…</Notice>;
   if (courses.length === 0) {
@@ -255,7 +268,13 @@ function ResultHeader({
     );
   }
   if (result.schedules.length === 0) {
-    return <Notice warn>These courses can&apos;t all fit together without a time conflict.</Notice>;
+    return (
+      <Notice warn>
+        {travelChecked
+          ? "These courses can't all fit together without a time conflict or a rushed trip between campuses. Turning off “Leave time to get between campuses” may help."
+          : "These courses can't all fit together without a time conflict."}
+      </Notice>
+    );
   }
 
   const total = result.schedules.length;
@@ -388,14 +407,30 @@ function PreferencesPanel({ prefs, onChange }: { prefs: Preferences; onChange: (
         <Check label="Prefer later starts" checked={!!prefs.preferLateStart} onChange={(v) => set({ preferLateStart: v })} />
         <Check label="Fewer gaps between classes" checked={!!prefs.minimizeGaps} onChange={(v) => set({ minimizeGaps: v })} />
         <Check label="Fewer days on campus" checked={!!prefs.minimizeDays} onChange={(v) => set({ minimizeDays: v })} />
+        <Check
+          label="Leave time to get between campuses"
+          hint="Skips schedules with, say, ten minutes to get from North to Central. The bus takes about 25."
+          checked={!!prefs.avoidTightTransfers}
+          onChange={(v) => set({ avoidTightTransfers: v })}
+        />
       </div>
     </div>
   );
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Check({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-700">
+    <label className="flex items-center gap-2 text-sm text-slate-700" title={hint}>
       <input
         type="checkbox"
         checked={checked}
@@ -466,6 +501,7 @@ function ChosenSections({
                     <div>
                       {formatMeetings(s)}
                       {s.meetings[0]?.location && ` · ${s.meetings[0].location}`}
+                      <CampusTag zone={s.meetings[0] ? zoneOf(s.meetings[0].location) : null} />
                     </div>
                     {s.instructors.length > 0 && (
                       <div className="mt-0.5"><InstructorLinks names={s.instructors} /></div>

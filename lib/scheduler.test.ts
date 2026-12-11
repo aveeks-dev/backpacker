@@ -126,3 +126,68 @@ test("real Winter 2027 data: a typical CS semester generates quickly", () => {
   }
   console.log(`real data: ${result.explored} schedules found${result.truncated ? " (capped)" : ""} in ${ms.toFixed(0)}ms`);
 });
+
+const at = (s: ScheduleSection, location: string): ScheduleSection => ({
+  ...s,
+  meetings: s.meetings.map((m) => ({ ...m, location })),
+});
+
+test("avoidTightTransfers rejects back-to-back classes on North and Central", () => {
+  // EECS 280 on North ends at 10; a 10am psych lecture on Central leaves ten minutes.
+  const eecs = course("eecs-280", [at(section("001", "LEC", "MW", "09:00", "10:00"), "1670 BBB")]);
+  const psych = course("psych-111", [
+    at(section("001", "LEC", "MW", "10:00", "11:00"), "1800 CHEM"),
+    at(section("002", "LEC", "MW", "13:00", "14:00"), "1800 CHEM"),
+  ]);
+
+  const loose = generateSchedules([eecs, psych], { preferences: { minimizeGaps: true } });
+  assert.equal(loose.schedules.length, 2);
+  // The best schedule (no gap) has the tight transfer, flagged on Monday and Wednesday.
+  const best = loose.schedules[0];
+  assert.equal(best.bundles[1].alternatives[0][0].number, "001");
+  assert.deepEqual(
+    best.transfers.map((t) => `${t.day} ${t.from.ref.courseId}->${t.to.ref.courseId} ${t.minutes}/${t.needed}`),
+    ["M eecs-280->psych-111 10/25", "W eecs-280->psych-111 10/25"],
+  );
+  assert.deepEqual(loose.schedules[1].transfers, []);
+
+  const careful = generateSchedules([eecs, psych], { preferences: { minimizeGaps: true, avoidTightTransfers: true } });
+  assert.equal(careful.schedules.length, 1);
+  assert.equal(careful.schedules[0].bundles[1].alternatives[0][0].number, "002");
+  assert.deepEqual(careful.schedules[0].transfers, []);
+});
+
+test("avoidTightTransfers allows the same campus, unknown rooms, and enough time", () => {
+  const a = course("a-100", [at(section("001", "LEC", "M", "09:00", "10:00"), "1670 BBB")]);
+  const sameCampus = course("b-100", [at(section("001", "LEC", "M", "10:00", "11:00"), "1013 DOW")]);
+  const arranged = course("c-100", [at(section("001", "LEC", "M", "11:00", "12:00"), "ARR")]);
+  // 15 listed minutes after b-100 on North, plus Michigan time: 25 minutes, enough for the bus.
+  const later = course("d-100", [at(section("001", "LEC", "M", "12:15", "13:00"), "1800 CHEM")]);
+  const { schedules } = generateSchedules([a, sameCampus, arranged, later], { preferences: { avoidTightTransfers: true } });
+  assert.equal(schedules.length, 1);
+});
+
+test("avoidTightTransfers drops a lecture and lab that are too far apart", () => {
+  const c = course("x-100", [
+    at(section("001", "LEC", "T", "09:00", "10:00"), "1324 EECS"),
+    at(section("011", "LAB", "T", "10:00", "11:00"), "2306 MH"),
+    at(section("012", "LAB", "T", "10:00", "11:00"), "1005 DOW"),
+  ]);
+  // Without the check, both labs share a bundle (same times).
+  assert.equal(buildBundles(c).length, 1);
+  // With it, they split by campus and only the lab on North survives.
+  const bundles = buildBundles(c, { avoidTightTransfers: true });
+  assert.equal(bundles.length, 1);
+  assert.deepEqual(numbers(bundles[0].alternatives), ["001+012"]);
+});
+
+test("avoidTightTransfers keeps same-time sections in other buildings apart", () => {
+  const lec = course("y-100", [
+    at(section("001", "LEC", "W", "10:00", "11:00"), "1324 EECS"),
+    at(section("002", "LEC", "W", "10:00", "11:00"), "2306 MH"),
+  ]);
+  const before = course("z-100", [at(section("001", "LEC", "W", "09:00", "10:00"), "1800 CHEM")]);
+  const { schedules } = generateSchedules([lec, before], { preferences: { avoidTightTransfers: true } });
+  assert.equal(schedules.length, 1);
+  assert.deepEqual(numbers(schedules[0].bundles[0].alternatives), ["002"]);
+});
