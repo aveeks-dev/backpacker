@@ -60,7 +60,7 @@ const FEATURED = ["cs-eng", "cs-lsa", "econ-lsa", "lsa-psychology-general-social
 const STEPS = [
   { title: "Tell us your major", body: "Pick your program and mark what you've already taken, including AP and transfer credit." },
   { title: "See what's left", body: "Get your remaining requirements, a four-year layout, and what makes sense next term." },
-  { title: "Build the schedule", body: "Backpacker tries every section combination and ranks the ones that fit your week, or you pick sections yourself on the calendar." },
+  { title: "Build the schedule", body: "Termtrail tries every section combination and ranks the ones that fit your week, or you pick sections yourself on the calendar." },
 ];
 
 export default function Home() {
@@ -80,7 +80,7 @@ export default function Home() {
               Know exactly what to take <span className="text-maize">next.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-200">
-              Start with your major. Backpacker shows what you still need, lays out your four years, and finds every schedule that fits.
+              Start with your major. Termtrail shows what you still need, lays out your four years, and finds every schedule that fits.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/degree" className="rounded-md bg-maize px-6 py-3 font-semibold text-michigan transition-colors hover:bg-maize-dark">

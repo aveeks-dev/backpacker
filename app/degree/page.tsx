@@ -548,7 +548,7 @@ function FourYearPlan({
         {major.planIsOfficial ? (
           <>Starts from the department&apos;s <a href={major.planSourceUrl} target="_blank" rel="noopener noreferrer" className="underline">official sample schedule ↗</a>. Move courses to fit your plans, as long as you follow prerequisites.</>
         ) : (
-          <>Starts from Backpacker&apos;s suggested order, not an official U-M plan. The requirements are official; the timing is yours to change.</>
+          <>Starts from Termtrail&apos;s suggested order, not an official U-M plan. The requirements are official; the timing is yours to change.</>
         )}
       </p>
       <div className="mt-4 space-y-3">

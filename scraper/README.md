@@ -1,6 +1,6 @@
-# Backpacker data
+# Termtrail data
 
-Backpacker combines two sources:
+Termtrail combines two sources:
 
 | File | Source | What it holds |
 |---|---|---|

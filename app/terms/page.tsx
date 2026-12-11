@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description: "Terms for using Backpacker.",
+  description: "Terms for using Termtrail.",
 };
 
 export default function TermsPage() {
@@ -14,19 +14,19 @@ export default function TermsPage() {
         <section>
           <h2 className="text-lg font-semibold text-michigan">A planning tool, not official advice</h2>
           <p className="mt-1">
-            Backpacker is a free student project. It isn&apos;t academic advising and doesn&apos;t register you for classes. Requirements, prerequisites, sections, times, and instructors can be incomplete, out of date, or wrong. Before you register or make academic decisions, confirm everything with your advisor and in Wolverine Access. You&apos;re responsible for your own academic choices.
+            Termtrail is a free student project. It isn&apos;t academic advising and doesn&apos;t register you for classes. Requirements, prerequisites, sections, times, and instructors can be incomplete, out of date, or wrong. Before you register or make academic decisions, confirm everything with your advisor and in Wolverine Access. You&apos;re responsible for your own academic choices.
           </p>
         </section>
         <section>
           <h2 className="text-lg font-semibold text-michigan">Not affiliated</h2>
           <p className="mt-1">
-            Backpacker is independent. It isn&apos;t affiliated with, sponsored by, or endorsed by the University of Michigan or Rate My Professors. Their names are used only to describe where information comes from or where links lead.
+            Termtrail is independent. It isn&apos;t affiliated with, sponsored by, or endorsed by the University of Michigan or Rate My Professors. Their names are used only to describe where information comes from or where links lead.
           </p>
         </section>
         <section>
           <h2 className="text-lg font-semibold text-michigan">No warranty</h2>
           <p className="mt-1">
-            Backpacker is provided &ldquo;as is&rdquo;, without warranties of any kind. To the fullest extent the law allows, its creator isn&apos;t liable for damages from using it or relying on its information.
+            Termtrail is provided &ldquo;as is&rdquo;, without warranties of any kind. To the fullest extent the law allows, its creator isn&apos;t liable for damages from using it or relying on its information.
           </p>
         </section>
         <section>

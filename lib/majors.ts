@@ -374,7 +374,7 @@ const MECHANICAL: Major = {
   notes: [
     "128 credits total, with 45 credits of ME core. Minimum grades vary by course; see the ME Bachelor's Degree website.",
     "The all-engineer requirements here come from the College's CS sample schedule. Confirm any differences with ME Academic Services.",
-    "The Bulletin's linked ME sample schedule is from 2020, so this order is Backpacker's suggestion, not an official plan.",
+    "The Bulletin's linked ME sample schedule is from 2020, so this order is Termtrail's suggestion, not an official plan.",
   ],
   requirements: [
     ...ENGINEERING_CORE,

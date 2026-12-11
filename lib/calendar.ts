@@ -206,7 +206,7 @@ const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 /** Weekly events from the first day of classes to the last, skipping breaks. */
 export function buildIcs(events: IcsEvent[], term = TERM_DATES, stamp = new Date()): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Backpacker//UMich course planner//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${term.label} classes`, ...VTIMEZONE];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Termtrail//UMich course planner//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${term.label} classes`, ...VTIMEZONE];
   events.forEach((e, i) => {
     if (e.days.length === 0) return;
     // The first meeting is the earliest of the event's days on or after the first day of classes.

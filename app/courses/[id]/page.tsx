@@ -30,7 +30,7 @@ const COMPONENT_TONES: Record<string, string> = {
 };
 const DEFAULT_TONE = "bg-slate-100 text-michigan";
 
-// Backpacker's own questions. Shown empty until there are real student responses.
+// Termtrail's own questions. Shown empty until there are real student responses.
 const RATING_QUESTIONS = [
   { label: "Would recommend", detail: "Students who would recommend this course" },
   { label: "Learned a lot", detail: "Students who felt they learned a lot" },
@@ -136,7 +136,7 @@ export default async function CourseDetailPage({
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-sm text-slate-600">Not listed on Backpacker yet. Check Wolverine Access before registering.</p>
+              <p className="mt-1 text-sm text-slate-600">Not listed on Termtrail yet. Check Wolverine Access before registering.</p>
             )}
           </section>
           {offered && (
@@ -214,7 +214,7 @@ export default async function CourseDetailPage({
             <span className="rounded-full bg-maize/40 px-3 py-1 text-xs font-semibold">Coming soon</span>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Ratings from U-M students who use Backpacker will appear here: {RATING_QUESTIONS.map((q) => q.label.toLowerCase()).join(", ")}.
+            Ratings from U-M students who use Termtrail will appear here: {RATING_QUESTIONS.map((q) => q.label.toLowerCase()).join(", ")}.
             {instructors.length > 0 && " Until then, instructor reviews are on Rate My Professors, linked above."}
           </p>
         </section>

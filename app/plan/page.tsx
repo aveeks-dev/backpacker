@@ -533,7 +533,7 @@ function EmptyState({ onAdd }: { onAdd: (id: string) => void }) {
     <div className="rounded-md border border-slate-200 bg-white p-10">
       <h2 className="text-lg font-medium">Start by adding a course.</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Add the courses you want to take in {TERM_LABEL}. Backpacker tries every combination of
+        Add the courses you want to take in {TERM_LABEL}. Termtrail tries every combination of
         lectures, labs, and discussions and shows the schedules that fit, best first.
       </p>
       <div className="mt-6 max-w-sm">

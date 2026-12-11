@@ -5,7 +5,7 @@ export function SiteFooter() {
     <footer className="mt-12 bg-michigan">
       <div className="mx-auto flex w-full max-w-6xl flex-col justify-between gap-2 px-6 py-8 text-xs text-slate-300 sm:flex-row">
         <div>
-          <div className="font-display text-sm font-semibold text-white">Backpacker</div>
+          <div className="font-display text-sm font-semibold text-white">Termtrail</div>
           <p className="mt-1 max-w-md">
             Built by a U-M student. Not affiliated with or endorsed by the University of Michigan or Rate My Professors. Information may be wrong or out of date, so confirm your plan with an advisor and in Wolverine Access.
           </p>
@@ -15,7 +15,7 @@ export function SiteFooter() {
             <Link href="/terms" className="underline-offset-4 hover:text-maize hover:underline">Terms</Link>
             <Link href="/privacy" className="underline-offset-4 hover:text-maize hover:underline">Privacy</Link>
           </nav>
-          <span>© {new Date().getFullYear()} Backpacker</span>
+          <span>© {new Date().getFullYear()} Termtrail</span>
         </div>
       </div>
     </footer>

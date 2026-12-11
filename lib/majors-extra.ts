@@ -1,4 +1,4 @@
-// Compact definitions for majors whose roadmap order is Backpacker's own
+// Compact definitions for majors whose roadmap order is Termtrail's own
 // suggestion. List requirements in the order they should be taken; `lsa` and
 // friends spread them across eight terms. Requirements still come only from
 // each major's official page, linked as its source.
@@ -795,7 +795,7 @@ export const EXTRA_MAJORS: Major[] = [
   ], "Teaching major and electives"),
   major("dentistry-dental-hygiene-bs", "Dental Hygiene (BS)", "Dentistry", "https://dent.umich.edu/education/academic-programs/dental-hygiene-programs/undergraduate-program-bs", "School of Dentistry curriculum and sequencing, 2024", [
     "You enter as a sophomore, in the spring semester only. Apply by February 1.",
-    "The program runs six consecutive semesters, including spring and summer. Backpacker's eight-term view shows them as an approximate order.",
+    "The program runs six consecutive semesters, including spring and summer. Termtrail's eight-term view shows them as an approximate order.",
     "The linked curriculum document lists each term's courses, and it may change without notice.",
   ], [
     o("Prerequisites", "Prerequisite credits", 35, "credits", "English composition, general chemistry with lab, intro psychology, intro sociology, speech, anatomy and physiology I and II, microbiology with lab, and biochemistry."),

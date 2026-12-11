@@ -22,11 +22,11 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Backpacker — UMich course planning",
-    template: "%s · Backpacker",
+    default: "Termtrail — UMich course planning",
+    template: "%s · Termtrail",
   },
   description:
-    "Tell Backpacker your University of Michigan major and what you've taken. See what to take next, a four-year layout, and every schedule that fits.",
+    "Tell Termtrail your University of Michigan major and what you've taken. See what to take next, a four-year layout, and every schedule that fits.",
 };
 
 export default function RootLayout({
