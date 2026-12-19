@@ -47,7 +47,7 @@ function PlanPageInner() {
   const isViewingShared = sharedIds !== null;
   const ids = isViewingShared ? sharedIds : savedIds;
 
-  const courses = usePlanCourses(ids);
+  const courses = usePlanCourses(ids, { keepPrevious: false });
   // Drop saved ids the catalog no longer knows (renamed or removed courses, or
   // a mistyped shared link that was saved). Otherwise they count toward the
   // plan but have no row to remove them from.
