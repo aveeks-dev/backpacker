@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { Course } from "./courses";
 
 /** Loads full course data (with sections) for the plan's ids. */
-export function usePlanCourses(ids: string[]): Course[] | null {
+export function usePlanCourses(
+  ids: string[],
+  { keepPrevious = true }: { keepPrevious?: boolean } = {},
+): Course[] | null {
   const key = ids.join(",");
   const [loaded, setLoaded] = useState<{ key: string; courses: Course[] } | null>(null);
 
@@ -21,12 +24,12 @@ export function usePlanCourses(ids: string[]): Course[] | null {
     return () => controller.abort();
   }, [key]);
 
-  // Keep showing the previous courses while a changed list loads. Memoized
-  // so the schedule generator only reruns when the course list changes.
+  // Calendar and Friends can display the previously loaded subset while loading.
+  // Plan needs a complete response before checking which IDs still exist.
   return useMemo(() => {
     if (!key) return [];
-    if (!loaded) return null;
+    if (!loaded || (!keepPrevious && loaded.key !== key)) return null;
     const wanted = new Set(key.split(","));
     return loaded.courses.filter((c) => wanted.has(c.id));
-  }, [key, loaded]);
+  }, [key, keepPrevious, loaded]);
 }
