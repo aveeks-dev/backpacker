@@ -212,6 +212,7 @@ function useGeneratedSchedules(courses: Course[], prefs: Preferences, locked: Re
         preferences: prefs,
         allowedSections: locked,
         maxExplored: MAX_EXPLORED,
+        explainConflicts: true,
       });
       setState({ result, inputs: [courses, prefs, locked] });
     }, 0);
@@ -277,8 +278,10 @@ function ResultHeader({
     );
   }
   if (result.schedules.length === 0) {
+    const codes = courses.filter((course) => result.conflicting?.includes(course.id)).map((course) => course.code);
     return (
       <Notice warn>
+        {codes.length > 0 && <span className="block font-semibold">Conflicting group: {codes.join(", ")}</span>}
         {travelChecked
           ? "These courses can't all fit together without a time conflict or a rushed trip between campuses. Turning off “Leave time to get between campuses” may help."
           : "These courses can't all fit together without a time conflict."}

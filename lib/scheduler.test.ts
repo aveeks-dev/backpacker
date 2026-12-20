@@ -203,3 +203,36 @@ test("avoidTightTransfers keeps same-time sections in other buildings apart", ()
   assert.equal(schedules.length, 1);
   assert.deepEqual(numbers(schedules[0].bundles[0].alternatives), ["002"]);
 });
+
+test("explains a three-way conflict even when each pair fits", () => {
+  const sections = [section("001", "LEC", "M", "09:00", "10:00"), section("002", "LEC", "M", "10:00", "11:00")];
+  const a = course("a-100", sections);
+  const b = course("b-100", sections);
+  const c = course("c-100", sections);
+  const independent = course("unrelated-100", [section("001", "LEC", "T", "12:00", "13:00")]);
+  const options = { explainConflicts: true };
+  const { schedules, impossible, conflicting } = generateSchedules([a, independent, b, c], options);
+  assert.deepEqual(schedules, []);
+  assert.deepEqual(impossible, []);
+  assert.deepEqual(conflicting, ["a-100", "b-100", "c-100"]);
+  for (const pair of [[a, b], [a, c], [b, c]]) {
+    const result = generateSchedules(pair, options);
+    assert(result.schedules.length > 0);
+    assert.equal(result.conflicting, undefined);
+  }
+});
+
+test("explains conflicts under locked sections and preserves the individual impossibility path", () => {
+  const slots = [section("001", "LEC", "M", "09:00", "10:00"), section("002", "LEC", "M", "10:00", "11:00")];
+  const a = course("a-100", slots);
+  const b = course("b-100", slots);
+  const locked = generateSchedules([a, b], {
+    explainConflicts: true, allowedSections: { "a-100": ["001"], "b-100": ["001"] },
+  });
+  assert.deepEqual(locked.conflicting, ["a-100", "b-100"]);
+  const impossible = generateSchedules([a, b], {
+    explainConflicts: true, allowedSections: { "a-100": [] },
+  });
+  assert.deepEqual(impossible.impossible, ["a-100"]);
+  assert.equal(impossible.conflicting, undefined);
+});
