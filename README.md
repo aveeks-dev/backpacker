@@ -4,12 +4,12 @@ A course planner for University of Michigan students. You pick your major and wh
 
 [Open Termtrail](https://backpacker-ec1u.vercel.app) · [Try a conflicting plan](https://backpacker-ec1u.vercel.app/plan?ids=eecs-398,eecs-440)
 
-No account required. Your saved plan lives in your browser. The app requests section data by course ID, and shared plan links include the selected IDs.
+Your plan stays in your browser. Shared links include course IDs. Compare a link with your plan, add only the new courses, or review what you’d lose before replacing it.
 
 ## What it does
 
 - Degree checklist and a four-year roadmap for 160 U-M programs, with next-term suggestions that respect EECS prerequisites
-- Schedule generator: give it up to 8 courses and it finds every conflict-free combination of sections, ranked by things like later start times, fewer gaps, or fewer days on campus
+- Schedule generator: give it up to 8 courses and it ranks conflict-free schedules by start time, gaps and days on campus
 - Checks travel time between campuses, so you don't end up with 10 minutes to get from Central to North
 - Weekly calendar where you pick sections by hand and block off personal time, with .ics export for Google Calendar or Outlook
 - Compare weeks with friends using a link: see shared free time and classes you have in common
@@ -18,7 +18,7 @@ No account required. Your saved plan lives in your browser. The app requests sec
 
 ## How the schedule generator works
 
-For each course it builds every valid set of sections (one lecture, lab, discussion and so on), following U-M's numbering where lecture 010 goes with labs 011-019. Sections that meet at the same times get merged. Then a backtracking search picks one option per course, starting with the most constrained course, and checks conflicts with a bitset of 5-minute slots for each day. For EECS 281, EECS 370, MATH 215 and ECON 101 it checks about 120,000 valid schedules in around 150 ms.
+For each course it builds every valid set of sections (one lecture, lab, discussion and so on), following U-M's numbering where lecture 010 goes with labs 011-019. Sections that meet at the same times get merged. Then a backtracking search picks one option per course, starting with the most constrained course, and checks conflicts with a bitset of 5-minute slots for each day. The planner caps its search at 300,000 schedules and flags truncated results.
 
 When no schedule fits, Termtrail isolates a conflicting group. It previews a deferral only after finding sections for every other offered course under the same constraints. This extra search has a shared budget of 50,000 candidate checks, so some possible alternatives may be omitted. Previewing leaves the saved plan untouched.
 

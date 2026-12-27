@@ -7,6 +7,7 @@ import type { Course } from "@/lib/courses";
 import type { Day, ScheduleSection } from "@/lib/registrar";
 import { generateSchedules, toMinutes, type GenerateResult, type Preferences } from "@/lib/scheduler";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
+import { comparePlans, MAX_COURSES, parseSharedPlan } from "@/lib/shared-plan";
 import { usePlan } from "@/lib/use-plan";
 import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
@@ -20,7 +21,8 @@ import { ShareButton } from "./_components/share-button";
 
 // The term label lives in lib/courses (server-only), so it's repeated here.
 const TERM_LABEL = "Winter 2027";
-const MAX_COURSES = 8;
+const EMPTY_PLAN: string[] = [];
+
 // Keeps the page responsive: about half a second in the worst case.
 const MAX_EXPLORED = 300_000;
 
@@ -41,12 +43,10 @@ function PlanPageInner() {
 
   // `?ids=` means the user is viewing someone else's shared plan.
   const sharedIdsRaw = params.get("ids");
-  const sharedIds = useMemo<string[] | null>(() => {
-    if (!sharedIdsRaw) return null;
-    return Array.from(new Set(sharedIdsRaw.split(",").map((s) => s.trim()).filter(Boolean)));
-  }, [sharedIdsRaw]);
+  const sharedIds = useMemo(() => parseSharedPlan(sharedIdsRaw), [sharedIdsRaw]);
   const isViewingShared = sharedIds !== null;
-  const ids = isViewingShared ? sharedIds : savedIds;
+  const invalidLink = sharedIds && (!sharedIds.length || sharedIds.length > MAX_COURSES);
+  const ids = invalidLink ? EMPTY_PLAN : sharedIds ?? savedIds;
 
   const { courses, failed, retry } = usePlanCourses(ids);
   // Drop saved ids the catalog no longer knows (renamed or removed courses, or
@@ -100,9 +100,35 @@ function PlanPageInner() {
     });
   }
 
+  const incomplete = sharedIds && courses && courses.length !== sharedIds.length;
+  if (invalidLink || incomplete) {
+    return (
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
+        <h1 className="text-2xl font-semibold">Check this plan link</h1>
+        <p className="my-4 text-slate-600">
+          {invalidLink
+            ? `A shared plan needs between 1 and ${MAX_COURSES} courses.`
+            : "Some courses are missing from the catalog. Ask for an updated link before comparing schedules."}
+          {" "}Your saved plan is unchanged.
+        </p>
+        <Link href="/plan" className="font-semibold underline">Open my plan</Link>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
-      {isViewingShared && <SharedBanner sharedIds={sharedIds} savedIds={savedIds} onImport={replace} />}
+      {isViewingShared && mounted && courses && (
+        <SharedBanner
+          key={JSON.stringify([sharedIds, savedIds])}
+          sharedIds={sharedIds}
+          savedIds={savedIds}
+          onImport={(next) => {
+            replace(next);
+            router.push("/plan");
+          }}
+        />
+      )}
 
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4">
         <div>
@@ -574,27 +600,42 @@ function SharedBanner({
   savedIds: string[];
   onImport: (next: string[]) => void;
 }) {
-  const same = sharedIds.length === savedIds.length && sharedIds.every((id) => savedIds.includes(id));
+  const [review, setReview] = useState(false);
+  const { added, removed, merged, same } = comparePlans(savedIds, sharedIds);
+  const label = (ids: string[]) => ids.map((id) => id.replaceAll("-", " ").toUpperCase()).join(", ");
+  const primary = "rounded-md bg-michigan px-4 py-2.5 font-semibold text-white hover:bg-michigan-light";
+  const secondary = "rounded-md border border-slate-300 bg-white px-4 py-2.5 font-semibold hover:bg-slate-100";
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-      <span className="text-slate-700">
-        Viewing a <strong>shared plan</strong> from someone else.
-        {same && " It matches your saved plan."}
-      </span>
-      {!same && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => onImport(sharedIds)}
-            className="rounded-md bg-michigan px-3 py-1.5 text-xs font-medium text-white hover:bg-michigan-light"
-          >
-            Save as my plan
-          </button>
-          <Link href="/plan" className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">
-            Back to mine
-          </Link>
-        </div>
-      )}
-    </div>
+    <section aria-label="Compare plans" className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+      <div className="space-y-1 wrap-anywhere text-slate-700">
+        {same ? <p>These courses match your saved plan.</p> : (
+          <>
+            {added.length > 0 && <p><strong>New to you</strong> · {label(added)}</p>}
+            {removed.length > 0 && <p><strong>Only in your plan</strong> · {label(removed)}</p>}
+            {!merged && <p>Combining these plans would exceed the {MAX_COURSES}-course limit.</p>}
+            {review && <p role="alert" className="font-semibold text-red-800">Replacing your plan will remove {label(removed)}.</p>}
+          </>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {review ? (
+          <>
+            <button onClick={() => setReview(false)} className={secondary}>Cancel</button>
+            <button onClick={() => onImport(sharedIds)} className={primary}>Confirm replacement</button>
+          </>
+        ) : (
+          <>
+            {added.length > 0 && merged && (
+              <button onClick={() => onImport(merged)} className={primary}>
+                {savedIds.length ? `Add ${added.length} to my plan` : "Save as my plan"}
+              </button>
+            )}
+            {removed.length > 0 && <button onClick={() => setReview(true)} className={secondary}>Review replacement</button>}
+          </>
+        )}
+        <Link href="/plan" className="py-2.5 font-medium underline">Open my plan</Link>
+      </div>
+    </section>
   );
 }
 

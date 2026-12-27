@@ -84,10 +84,10 @@ export default function Home() {
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div>
             <h1 className="max-w-[14ch] text-[2.6rem] leading-[1.02] font-extrabold tracking-tight sm:text-6xl">
-              Every class you need, in a week you can get to.
+              Build a U-M schedule with time for the bus.
             </h1>
             <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-slate-600">
-              Termtrail checks your U-M major, lays out your four years, and builds {CURRENT_TERM.label} schedules that leave time for the bus between Central and North.
+              Track degree requirements, map out four years, and compare {CURRENT_TERM.label} sections with travel time between Central and North Campus.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/degree" className="rounded-md bg-maize px-5 py-3 font-bold text-michigan transition-colors hover:bg-maize-dark">
@@ -209,6 +209,9 @@ function ExampleWeek({ blocks, total, truncated }: { blocks: ExampleBlock[]; tot
         Chosen from {total.toLocaleString()}
         {truncated ? "+" : ""} schedules that fit 9 to 5 with time to get between campuses.
       </p>
+      <Link href={`/plan?ids=${EXAMPLE_COURSES.join(",")}`} className="mt-2 inline-block py-2 text-sm font-bold underline underline-offset-4">
+        Explore schedules for these courses →
+      </Link>
     </figure>
   );
 }
