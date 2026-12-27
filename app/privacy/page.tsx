@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-lg font-semibold text-michigan">Your plan stays in your browser</h2>
           <p className="mt-1">
-            There are no accounts. Your major, completed courses, roadmap, schedule, and saved courses are stored in your browser&apos;s local storage and aren&apos;t sent to a Termtrail database. Clearing your browser data removes them.
+            There are no accounts. Your major, completed courses, roadmap, schedule, and saved courses are stored in your browser&apos;s local storage and aren&apos;t sent to a Termtrail database. Clearing your browser data removes them. If storage fails, new changes stay in memory in the current tab until you reload or close it.
           </p>
         </section>
         <section>

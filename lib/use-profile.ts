@@ -1,8 +1,11 @@
 "use client";
 
+import { storedValue } from "./browser-storage";
+
 import { useCallback, useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "backpacker.profile.v1";
+const storage = storedValue("backpacker.profile.v1");
+const subscribe = storage.subscribe;
 
 export type Profile = {
   majorId: string | null;
@@ -18,7 +21,7 @@ const EMPTY: Profile = { majorId: null, completed: [], openProgress: {}, layout:
 let cache: { raw: string | null; parsed: Profile } = { raw: null, parsed: EMPTY };
 
 function read(): Profile {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = storage.read();
   if (raw === cache.raw) return cache.parsed;
   let parsed = EMPTY;
   try {
@@ -39,23 +42,8 @@ function read(): Profile {
   return parsed;
 }
 
-const listeners = new Set<() => void>();
-
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
 function write(next: Profile) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  for (const l of listeners) l();
+  storage.write(JSON.stringify(next));
 }
 
 /** The student's major and completed courses, stored only in this browser. */

@@ -1,14 +1,17 @@
 "use client";
 
+import { storedValue } from "./browser-storage";
+
 import { useCallback, useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "backpacker.saved.v1";
+const storage = storedValue("backpacker.saved.v1");
+const subscribe = storage.subscribe;
 const EMPTY: string[] = [];
 
 let cache: { raw: string | null; parsed: string[] } = { raw: null, parsed: EMPTY };
 
 function read(): string[] {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = storage.read();
   if (raw === cache.raw) return cache.parsed;
   let parsed = EMPTY;
   try {
@@ -21,28 +24,13 @@ function read(): string[] {
   return parsed;
 }
 
-const listeners = new Set<() => void>();
-
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
 /** Courses the student bookmarked, stored only in this browser. */
 export function useSaved() {
   const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
   const toggle = useCallback((id: string) => {
     const cur = read();
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    for (const l of listeners) l();
+    storage.write(JSON.stringify(next));
   }, []);
   return { ids, toggle };
 }

@@ -280,7 +280,7 @@ export function FitsFinder({ departments, termLabel }: { departments: string[]; 
       <p className="text-xs text-slate-500">
         Times come from the Registrar&apos;s {termLabel} schedule, and section pairings follow U-M&apos;s linking rules (lecture 010
         goes with labs 011–019). Seats and prerequisites aren&apos;t checked, so confirm in Wolverine Access before registering.
-        Your week is saved in this browser only; searching sends it along to check times and nothing is kept.
+        Search sends your week to check times. The server does not keep a copy.
       </p>
     </div>
   );

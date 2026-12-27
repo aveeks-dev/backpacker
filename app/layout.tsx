@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Overpass } from "next/font/google";
 import "./globals.css";
+import { StorageNotice } from "@/components/storage-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteAnalytics } from "@/components/site-analytics";
@@ -34,6 +35,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col text-michigan">
         <a href="#main-content" className="skip-link">Skip to content</a>
         <SiteHeader />
+        <StorageNotice />
         <div id="main-content" tabIndex={-1} className="flex flex-1 flex-col">{children}</div>
         <SiteFooter />
         <SiteAnalytics />

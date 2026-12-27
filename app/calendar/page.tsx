@@ -247,7 +247,7 @@ export default function CalendarPage() {
             <a href={TERM_DATES.source} className="underline hover:text-michigan" target="_blank" rel="noreferrer">
               academic calendar
             </a>
-            . Seats aren&apos;t checked, so confirm in Wolverine Access before registering. Your calendar is saved in this browser only.
+            . Seats aren&apos;t checked, so confirm in Wolverine Access before registering. Download a calendar file to keep a copy.
           </p>
         </div>
 

@@ -9,6 +9,7 @@ import { generateSchedules, toMinutes, type GenerateResult, type Preferences } f
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
 import { comparePlans, MAX_COURSES, parseSharedPlan } from "@/lib/shared-plan";
 import { usePlan } from "@/lib/use-plan";
+import { useTemporaryStorage } from "@/components/storage-notice";
 import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { replaceCalendarPicks } from "@/lib/use-calendar";
@@ -635,6 +636,7 @@ function SharedBanner({
   savedIds: string[];
   onImport: (next: string[]) => void;
 }) {
+  const temporary = useTemporaryStorage();
   const [review, setReview] = useState(false);
   const { added, removed, merged, same } = comparePlans(savedIds, sharedIds);
   const label = (ids: string[]) => ids.map((id) => id.replaceAll("-", " ").toUpperCase()).join(", ");
@@ -643,7 +645,7 @@ function SharedBanner({
   return (
     <section aria-label="Compare plans" className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
       <div className="space-y-1 wrap-anywhere text-slate-700">
-        {same ? <p>These courses match your saved plan.</p> : (
+        {same ? <p>These courses match your {temporary ? "plan in this tab" : "saved plan"}.</p> : (
           <>
             {added.length > 0 && <p><strong>New to you</strong> · {label(added)}</p>}
             {removed.length > 0 && <p><strong>Only in your plan</strong> · {label(removed)}</p>}
@@ -662,7 +664,7 @@ function SharedBanner({
           <>
             {added.length > 0 && merged && (
               <button onClick={() => onImport(merged)} className={primary}>
-                {savedIds.length ? `Add ${added.length} to my plan` : "Save as my plan"}
+                {savedIds.length ? `Add ${added.length} to my plan` : temporary ? "Use in this tab" : "Save as my plan"}
               </button>
             )}
             {removed.length > 0 && <button onClick={() => setReview(true)} className={secondary}>Review replacement</button>}

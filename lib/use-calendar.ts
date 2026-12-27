@@ -1,10 +1,13 @@
 "use client";
 
+import { storedValue } from "./browser-storage";
+
 import { useCallback, useSyncExternalStore } from "react";
 import type { Picks, TimeBlock } from "./calendar";
 
 // Per term, so next term's calendar starts empty.
-const STORAGE_KEY = "backpacker.calendar.WN2027";
+const storage = storedValue("backpacker.calendar.WN2027");
+const subscribe = storage.subscribe;
 
 export type CalendarState = { picks: Picks; blocks: TimeBlock[] };
 
@@ -15,7 +18,7 @@ let cache: { raw: string | null; parsed: CalendarState } = { raw: null, parsed: 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 function read(): CalendarState {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = storage.read();
   if (raw === cache.raw) return cache.parsed;
   let parsed = EMPTY;
   try {
@@ -37,23 +40,8 @@ function read(): CalendarState {
   return parsed;
 }
 
-const listeners = new Set<() => void>();
-
-function subscribe(cb: () => void): () => void {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
 function write(next: CalendarState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  for (const l of listeners) l();
+  storage.write(JSON.stringify(next));
 }
 
 /** The hand-built calendar's picked sections and time blocks, saved in this browser. */

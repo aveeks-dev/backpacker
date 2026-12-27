@@ -1,10 +1,13 @@
 "use client";
 
+import { storedValue } from "./browser-storage";
+
 import { useCallback, useSyncExternalStore } from "react";
 import { decodeWeek, type Week } from "./friends";
 
 // Per term, like the calendar: friends' weeks are only good for one term.
-const STORAGE_KEY = "backpacker.friends.WN2027";
+const storage = storedValue("backpacker.friends.WN2027");
+const subscribe = storage.subscribe;
 export const MAX_FRIENDS = 10;
 
 export type Friend = { code: string; week: Week };
@@ -17,7 +20,7 @@ const EMPTY: FriendsState = { name: "", shareBusy: true, friends: [], hidden: []
 let cache: { raw: string | null; parsed: FriendsState } = { raw: null, parsed: EMPTY };
 
 function read(): FriendsState {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = storage.read();
   if (raw === cache.raw) return cache.parsed;
   let parsed = EMPTY;
   try {
@@ -42,24 +45,9 @@ function read(): FriendsState {
   return parsed;
 }
 
-const listeners = new Set<() => void>();
-
-function subscribe(cb: () => void): () => void {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
 function write(next: FriendsState) {
   const stored = { name: next.name, shareBusy: next.shareBusy, friends: next.friends.map((f) => f.code), hidden: next.hidden };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-  for (const l of listeners) l();
+  storage.write(JSON.stringify(stored));
 }
 
 export type AddResult = "added" | "updated" | "duplicate" | "full";

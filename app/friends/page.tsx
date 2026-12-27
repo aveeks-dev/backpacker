@@ -152,7 +152,7 @@ export default function FriendsPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight text-michigan sm:text-3xl">Friends</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             Swap week links with friends to see everyone&apos;s classes on one calendar, find time you&apos;re all free, and spot the
-            classes you share. No accounts: each link carries a whole week, and friends are saved in this browser only.
+            classes you share. Each link carries a whole week. No account needed.
           </p>
         </div>
         <ShareWeek picks={myPicks} blocks={calendar.blocks} compareLink={false} />
