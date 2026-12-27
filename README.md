@@ -11,7 +11,7 @@ Your plan stays in your browser. Shared links include course IDs. Compare a link
 - Degree checklist and a four-year roadmap for 160 U-M programs, with next-term suggestions that respect EECS prerequisites
 - Schedule generator: give it up to 8 courses and it ranks conflict-free schedules by start time, gaps and days on campus
 - Checks travel time between campuses, so you don't end up with 10 minutes to get from Central to North
-- Weekly calendar where you pick sections by hand and block off personal time, with .ics export for Google Calendar or Outlook
+- Calendar with .ics export. Protect personal time in generated plans or relax one block to see exactly how many minutes overlap.
 - Compare weeks with friends using a link: see shared free time and classes you have in common
 - "What fits" finder: shows every course that still fits around the week you've already built
 - Course browser for about 12,000 courses, with links to Rate My Professors and Atlas

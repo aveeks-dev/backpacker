@@ -4,6 +4,9 @@ import type { ScheduleCourse, ScheduleSection } from "./registrar.ts";
 import { generateSchedules } from "./scheduler.ts";
 import {
   blockItems,
+  busyWindows,
+  blockOverlaps,
+  type TimeBlock,
   buildIcs,
   conflictingKeys,
   courseStatus,
@@ -97,4 +100,27 @@ test("a Tuesday-Thursday class starts on the first Thursday", () => {
   const ics = buildIcs([{ title: "EECS 281", location: "", description: "", days: ["T", "Th"], start: "10:30", end: "12:00" }]);
   assert.match(ics, /DTSTART;TZID=America\/Detroit:20270114T103000/);
   assert.match(ics.replace(/\r\n /g, ""), /EXDATE;TZID=America\/Detroit:20270309T103000,20270311T103000/);
+});
+
+test("personal time applies to every selected day and clips overlaps to the actual lost minutes", () => {
+  const shift: TimeBlock = { id: "1", label: "Private", days: ["M", "Th"], start: "10:00", end: "11:00" };
+  const busy = busyWindows([shift]);
+  assert.deepEqual(busy, [
+    { day: "M", start: "10:00", end: "11:00" },
+    { day: "Th", start: "10:00", end: "11:00" },
+  ]);
+  const courses = [{ id: "a", sections: [
+    section("001", "LEC", "M", "09:00", "10:00"),
+    section("002", "LEC", "TTh", "10:45", "12:00"),
+    section("003", "LEC", "Th", "11:00", "12:00"),
+  ] }];
+  const protectedPlan = generateSchedules(courses, { preferences: { busy } });
+  assert.equal(protectedPlan.explored, 2);
+  for (const { bundles } of protectedPlan.schedules) assert.deepEqual(blockOverlaps(shift, bundles), []);
+  const allowedSections = { a: ["002"] };
+  assert.deepEqual(generateSchedules(courses, { allowedSections, preferences: { busy } }).impossible, ["a"]);
+  const relaxed = generateSchedules(courses, { allowedSections });
+  assert.deepEqual(blockOverlaps(shift, relaxed.schedules[0].bundles), [
+    { courseId: "a", day: "Th", start: 645, end: 660 },
+  ]);
 });

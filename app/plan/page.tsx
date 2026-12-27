@@ -6,13 +6,14 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import type { Course } from "@/lib/courses";
 import type { Day, ScheduleSection } from "@/lib/registrar";
 import { generateSchedules, toMinutes, type GenerateResult, type Preferences } from "@/lib/scheduler";
-import { DAY_LABELS, WEEKDAYS, componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
+import { DAY_LABELS, WEEKDAYS, componentLabel, formatClock, formatMeetings, formatMinutes } from "@/lib/format";
 import { comparePlans, MAX_COURSES, parseSharedPlan } from "@/lib/shared-plan";
 import { usePlan } from "@/lib/use-plan";
 import { useTemporaryStorage } from "@/components/storage-notice";
 import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
-import { replaceCalendarPicks } from "@/lib/use-calendar";
+import { replaceCalendarPicks, useCalendar } from "@/lib/use-calendar";
+import { busyWindows, blockOverlaps } from "@/lib/calendar";
 import { CourseSearch } from "@/components/course-search";
 import { InstructorLinks } from "@/components/instructor-links";
 import { CampusTag, TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
@@ -64,7 +65,14 @@ function PlanPageInner() {
 
   const offered = useMemo(() => courses?.filter((c) => c.sections.length > 0) ?? [], [courses]);
   const notOffered = useMemo(() => courses?.filter((c) => c.sections.length === 0) ?? [], [courses]);
-  const { result, generating } = useGeneratedSchedules(offered, prefs, locked);
+  const { blocks } = useCalendar();
+  const [ignored, setIgnored] = useState<string[]>([]);
+  // A shared link should produce the same default results for every viewer.
+  const constraints = useMemo(() => {
+    if (isViewingShared || !blocks.length) return prefs;
+    return { ...prefs, busy: busyWindows(blocks.filter((b) => !ignored.includes(b.id))) };
+  }, [prefs, blocks, ignored, isViewingShared]);
+  const { result, generating } = useGeneratedSchedules(offered, constraints, locked);
   const [index, setIndex] = useState(0);
   // Back to the best schedule whenever the inputs change.
   const [resultSeen, setResultSeen] = useState(result);
@@ -157,6 +165,46 @@ function PlanPageInner() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-4">
+            {!isViewingShared && blocks.length > 0 && (
+              <fieldset className="min-w-0 space-y-1 rounded-lg border border-slate-200 bg-white px-4 pb-3 text-sm">
+                <legend className="px-1 font-semibold text-michigan">Keep these times free</legend>
+                <p className="text-xs leading-5 text-slate-600">
+                  Uncheck a time to try other sections. Your <Link href="/calendar" className="underline">Calendar</Link> stays
+                  unchanged. Shared plans include courses only.
+                </p>
+                {blocks.map((block) => {
+                  const checked = !ignored.includes(block.id);
+                  const clashes = schedule && !checked ? blockOverlaps(block, schedule.bundles) : [];
+                  return (
+                    <div key={block.id}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                        <input
+                          type="checkbox"
+                          className="size-4 shrink-0 accent-michigan"
+                          checked={checked}
+                          onChange={() => setIgnored((prev) => prev.includes(block.id)
+                            ? prev.filter((id) => id !== block.id)
+                            : [...prev, block.id])}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2">
+                          <span className="font-medium [overflow-wrap:anywhere]">{block.label}</span>
+                          <span className="text-xs text-slate-600">
+                            {block.days.map((day) => DAY_LABELS[day]).join(", ")} · {formatClock(block.start)}–{formatClock(block.end)}
+                          </span>
+                        </span>
+                      </label>
+                      <div role="status" className="text-xs leading-5 text-amber-900">
+                        {clashes.map(({ courseId, day, start, end }, i) => (
+                          <p key={i} className="rounded bg-amber-50 px-2 py-1">
+                            {offered.find((c) => c.id === courseId)?.code} overlaps by {end - start} min on {DAY_LABELS[day]} ({formatMinutes(start)}–{formatMinutes(end)}).
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </fieldset>
+            )}
             <ResultHeader
               result={result}
               generating={generating}

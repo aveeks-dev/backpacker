@@ -98,6 +98,24 @@ export function sectionItems(courseId: string, section: ScheduleSection): Calend
   );
 }
 
+/** Only the time windows enter the scheduler. Labels stay in the calendar. */
+export function busyWindows(blocks: TimeBlock[]) {
+  return blocks.flatMap(({ days, start, end }) => days.map((day) => ({ day, start, end })));
+}
+
+/** When trying a relaxed constraint, show the actual minutes a class would take. */
+export function blockOverlaps(block: TimeBlock, bundles: { courseId: string; intervals: Pick<CalendarItem, "day" | "start" | "end">[] }[]) {
+  const from = toMinutes(block.start);
+  const until = toMinutes(block.end);
+  return bundles.flatMap(({ courseId, intervals }) =>
+    intervals.flatMap(({ day, start, end }) =>
+      block.days.includes(day) && start < until && from < end
+        ? [{ courseId, day, start: Math.max(from, start), end: Math.min(until, end) }]
+        : [],
+    ),
+  );
+}
+
 export function blockItems(block: TimeBlock): CalendarItem[] {
   return block.days.map((day) => ({
     key: `${block.id}-${day}`,

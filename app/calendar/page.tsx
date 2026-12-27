@@ -7,6 +7,7 @@ import type { ScheduleSection } from "@/lib/registrar";
 import {
   TERM_DATES,
   blockItems,
+  busyWindows,
   buildIcs,
   conflictingKeys,
   courseCombos,
@@ -143,7 +144,7 @@ export default function CalendarPage() {
       const fixed = new Set(mine.map((s) => s.component));
       allowed[c.id] = c.sections.filter((s) => !fixed.has(s.component) || mine.includes(s)).map((s) => s.number);
     }
-    const busy = blocks.flatMap((b) => b.days.map((day) => ({ day, start: b.start, end: b.end })));
+    const busy = busyWindows(blocks);
     // Leave time to get between campuses if possible, but don't insist.
     const fill = (avoidTightTransfers: boolean) =>
       generateSchedules(offered, {
