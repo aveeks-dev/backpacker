@@ -151,7 +151,7 @@ function PlanPageInner() {
                 </button>
               </div>
             )}
-            <ScheduleGrid blocks={schedule ? toBlocks(schedule, offered) : []} />
+            {schedule && <ScheduleGrid blocks={toBlocks(schedule, offered)} />}
             <p className="text-xs text-slate-500">
               Section times come from the Registrar&apos;s {TERM_LABEL} schedule. Seats and
               restrictions aren&apos;t checked; confirm in Wolverine Access before registering.
@@ -220,7 +220,7 @@ function useGeneratedSchedules(courses: Course[], prefs: Preferences, locked: Re
   }, [courses, prefs, locked]);
 
   if (courses.length === 0) return { result: null, generating: false };
-  return { result: state.result, generating: stale };
+  return { result: stale ? null : state.result, generating: stale };
 }
 
 function toBlocks(schedule: GenerateResult["schedules"][number], courses: Course[]): GridBlock[] {
@@ -279,13 +279,41 @@ function ResultHeader({
   }
   if (result.schedules.length === 0) {
     const codes = courses.filter((course) => result.conflicting?.includes(course.id)).map((course) => course.code);
+    const names = new Map(courses.map((course) => [course.id, course.code]));
     return (
-      <Notice warn>
-        {codes.length > 0 && <span className="block font-semibold">Conflicting group: {codes.join(", ")}</span>}
-        {travelChecked
-          ? "These courses can't all fit together without a time conflict or a rushed trip between campuses. Turning off “Leave time to get between campuses” may help."
-          : "These courses can't all fit together without a time conflict."}
-      </Notice>
+      <div className="space-y-3">
+        <Notice warn>
+          <strong className="block">These courses can’t fit together</strong>
+          {codes.join(", ")} · {travelChecked ? "Checked class times and campus travel." : "Checked class times."}
+        </Notice>
+        {!!result.previews?.length && (
+          <section aria-label="Schedule alternatives" className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+            <h2 className="text-base font-semibold text-michigan">What if you took one course later?</h2>
+            <p className="mt-1 mb-3 text-slate-600">
+              Each example fits the other offered courses with your current settings. Previewing keeps your plan unchanged.
+            </p>
+            {result.previews.map(({ deferred, bundles }) => (
+              <details key={deferred} className="border-t border-slate-200">
+                <summary className="cursor-pointer py-3 font-medium text-michigan">
+                  Preview without {names.get(deferred)}
+                </summary>
+                <ul className="mb-3 space-y-3">
+                  {bundles.map(({ courseId, alternatives }) => (
+                    <li key={courseId}>
+                      <strong>{names.get(courseId)}</strong>
+                      {alternatives[0].map((section) => (
+                        <div key={section.classNumber} className="text-slate-600">
+                          {section.component} {section.number} · {formatMeetings(section)}
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
+        )}
+      </div>
     );
   }
 

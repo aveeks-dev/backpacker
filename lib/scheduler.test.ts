@@ -236,3 +236,31 @@ test("explains conflicts under locked sections and preserves the individual impo
   assert.deepEqual(impossible.impossible, ["a-100"]);
   assert.equal(impossible.conflicting, undefined);
 });
+
+test("deferral previews retain unrelated courses and respect locked sections", () => {
+  const slots = [section("001", "LEC", "M", "09:00", "10:00"), section("002", "LEC", "M", "10:00", "11:00")];
+  const courses = [course("a", slots), course("b", slots), course("c", slots),
+    course("other", [section("003", "LEC", "W", "12:00", "13:00")])];
+  const options = { explainConflicts: true, allowedSections: { a: ["002"] } };
+  const { previews } = generateSchedules(courses, options);
+  assert.deepEqual(previews?.map(p => p.deferred), ["a", "b", "c"]);
+  for (const { deferred, bundles } of previews!) {
+    assert.deepEqual(bundles.map(b => b.courseId).sort(), courses.map(c => c.id).filter(id => id !== deferred));
+    if (deferred !== "a") assert.equal(bundles.find(b => b.courseId === "a")!.alternatives[0][0].number, "002");
+    assert.equal(new Set(bundles.map(b => b.intervals[0].start)).size, 3);
+  }
+});
+
+test("two disjoint conflicts have no single-course fix", () => {
+  const courses = ["a", "b", "c", "d"].map((id, i) =>
+    course(id, [section("001", "LEC", i < 2 ? "M" : "W", "09:00", "10:00")]));
+  assert.deepEqual(generateSchedules(courses, { explainConflicts: true }).previews, []);
+});
+
+test("daily spans handle duplicate meetings, an intervening class and multiple days", () => {
+  const lecture = section("001", "LEC", "MW", "09:00", "10:00");
+  lecture.meetings.push(lecture.meetings[0], ...section("002", "LEC", "M", "12:00", "13:00").meetings);
+  const middle = section("001", "LEC", "M", "10:15", "11:30");
+  const { schedules } = generateSchedules([course("a", [lecture]), course("b", [middle])]);
+  assert.deepEqual(schedules[0].stats, { days: 2, gapMinutes: 45, earliestStart: 540, latestEnd: 780 });
+});

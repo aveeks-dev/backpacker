@@ -2,9 +2,9 @@
 
 A course planner for University of Michigan students. You pick your major and what you've taken, and it shows what you still need, lays out the rest of your four years, and builds class schedules for next term from the Registrar's real sections.
 
-Site: https://backpacker-ec1u.vercel.app
+[Open Termtrail](https://backpacker-ec1u.vercel.app) · [Try a conflicting plan](https://backpacker-ec1u.vercel.app/plan?ids=eecs-398,eecs-440)
 
-No account or login. Everything you enter stays in your browser.
+No account required. Your saved plan lives in your browser. The app requests section data by course ID, and shared plan links include the selected IDs.
 
 ## What it does
 
@@ -19,6 +19,8 @@ No account or login. Everything you enter stays in your browser.
 ## How the schedule generator works
 
 For each course it builds every valid set of sections (one lecture, lab, discussion and so on), following U-M's numbering where lecture 010 goes with labs 011-019. Sections that meet at the same times get merged. Then a backtracking search picks one option per course, starting with the most constrained course, and checks conflicts with a bitset of 5-minute slots for each day. For EECS 281, EECS 370, MATH 215 and ECON 101 it checks about 120,000 valid schedules in around 150 ms.
+
+When no schedule fits, Termtrail isolates a conflicting group. It previews a deferral only after finding sections for every other offered course under the same constraints. This extra search has a shared budget of 50,000 candidate checks, so some possible alternatives may be omitted. Previewing leaves the saved plan untouched.
 
 ## Data
 

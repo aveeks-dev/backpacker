@@ -78,6 +78,8 @@ export type GenerateResult = {
   impossible: string[];
   // A proven incompatible subset of courses, if one was requested and found.
   conflicting?: string[];
+  // Complete witnesses for all remaining courses, under the current constraints.
+  previews?: { deferred: string; bundles: Bundle[] }[];
 };
 
 export type GenerateOptions = {
@@ -271,27 +273,40 @@ export function scheduleTransfers(bundles: Bundle[]): Transfer[] {
   return findTightTransitions(stops);
 }
 
-function scheduleStats(bundles: Bundle[]): GeneratedSchedule["stats"] {
-  const byDay = new Map<Day, Interval[]>();
-  for (const b of bundles)
-    for (const iv of b.intervals) {
-      if (!byDay.has(iv.day)) byDay.set(iv.day, []);
-      byDay.get(iv.day)!.push(iv);
+// Bundles in a valid schedule cannot overlap each other. That makes total
+// idle time the sum of daily spans minus the minutes actually in class.
+// Reuse seven slots per search instead of sorting meetings at every leaf.
+function createStatsCalculator() {
+  const first = new Float64Array(WEEK.length);
+  const last = new Float64Array(WEEK.length);
+  return (bundles: Bundle[]): GeneratedSchedule["stats"] => {
+    first.fill(Infinity);
+    last.fill(0);
+    let minutes = 0;
+    for (const bundle of bundles) {
+      // Intervals within one bundle are sorted. Count overlapping entries
+      // from a single section only once, including duplicate registrar rows.
+      let previousDay = -1;
+      let previousEnd = 0;
+      for (const iv of bundle.intervals) {
+        const day = WEEK.indexOf(iv.day);
+        if (previousDay !== day) previousEnd = 0;
+        minutes += Math.max(0, iv.end - Math.max(previousEnd, iv.start));
+        previousEnd = Math.max(previousEnd, iv.end);
+        previousDay = day;
+        first[day] = Math.min(first[day], iv.start);
+        last[day] = Math.max(last[day], iv.end);
+      }
     }
-  let gapMinutes = 0;
-  let earliestStart = Infinity;
-  let latestEnd = -Infinity;
-  for (const ivs of byDay.values()) {
-    ivs.sort((a, b) => a.start - b.start);
-    for (let i = 1; i < ivs.length; i++) gapMinutes += Math.max(0, ivs[i].start - ivs[i - 1].end);
-    earliestStart = Math.min(earliestStart, ivs[0].start);
-    latestEnd = Math.max(latestEnd, ...ivs.map((iv) => iv.end));
-  }
-  return {
-    days: byDay.size,
-    gapMinutes,
-    earliestStart: Number.isFinite(earliestStart) ? earliestStart : 0,
-    latestEnd: Number.isFinite(latestEnd) ? latestEnd : 0,
+    let days = 0, span = 0, earliestStart = Infinity, latestEnd = 0;
+    for (let day = 0; day < WEEK.length; day++) {
+      if (first[day] === Infinity) continue;
+      days++;
+      span += last[day] - first[day];
+      earliestStart = Math.min(earliestStart, first[day]);
+      latestEnd = Math.max(latestEnd, last[day]);
+    }
+    return { days, gapMinutes: span - minutes, earliestStart: days ? earliestStart : 0, latestEnd };
   };
 }
 
@@ -337,7 +352,7 @@ function visitSchedules(
   return search(0);
 }
 
-function findConflict(perCourse: CourseBundles[], checkTravel: boolean): string[] {
+function findConflict(perCourse: CourseBundles[], checkTravel: boolean) {
   // The full group is already known to be impossible. Remove courses only
   // when a complete search proves the remaining group still cannot fit.
   let group = perCourse;
@@ -348,7 +363,23 @@ function findConflict(perCourse: CourseBundles[], checkTravel: boolean): string[
     const stopped = visitSchedules(subset, checkTravel, () => true, () => remainingChecks-- <= 0);
     if (!stopped) group = subset;
   }
-  return group.map(({ course }) => course.id);
+  // Removing an unrelated course cannot fix a proven conflict. Try each
+  // remaining candidate against the *full* plan, sharing the same work cap.
+  // A budget stop produces no preview, never an unverified suggestion.
+  const previews: NonNullable<GenerateResult["previews"]> = [];
+  for (const candidate of group) {
+    if (remainingChecks <= 0) break;
+    visitSchedules(
+      perCourse.filter((entry) => entry !== candidate),
+      checkTravel,
+      (chosen) => {
+        previews.push({ deferred: candidate.course.id, bundles: [...chosen] });
+        return true;
+      },
+      () => remainingChecks-- <= 0,
+    );
+  }
+  return { conflicting: group.map(({ course }) => course.id), previews };
 }
 
 export function generateSchedules(courses: SchedulableCourse[], options: GenerateOptions = {}): GenerateResult {
@@ -370,6 +401,7 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   // Only the best `limit` schedules are kept, sorted best-first, so memory
   // stays flat even when hundreds of thousands of schedules are valid.
   const best: GeneratedSchedule[] = [];
+  const scheduleStats = createStatsCalculator();
   const better = (a: GeneratedSchedule, b: GeneratedSchedule) =>
     a.score - b.score || a.stats.gapMinutes - b.stats.gapMinutes;
   let explored = 0;
@@ -396,7 +428,9 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   });
   const result: GenerateResult = { schedules, explored, truncated, impossible: [] };
   if (options.explainConflicts && explored === 0) {
-    result.conflicting = findConflict(perCourse, checkTravel).sort((a, b) => order.get(a)! - order.get(b)!);
+    const { conflicting, previews } = findConflict(perCourse, checkTravel);
+    result.conflicting = conflicting.sort((a, b) => order.get(a)! - order.get(b)!);
+    result.previews = previews.sort((a, b) => order.get(a.deferred)! - order.get(b.deferred)!);
   }
   return result;
 }
