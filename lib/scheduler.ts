@@ -81,7 +81,7 @@ export type GenerateResult = {
   // One concrete clash, not necessarily common to every combination.
   example?: { kind: "overlap"; from: Stop<SectionRef>; to: Stop<SectionRef> } | ({ kind: "travel" } & Transfer);
   // Complete witnesses for all remaining courses, under the current constraints.
-  previews?: { deferred: string; bundles: Bundle[] }[];
+  previews?: (GeneratedSchedule & { deferred: string; truncated: boolean })[];
 };
 
 export type GenerateOptions = {
@@ -376,7 +376,12 @@ function conflictExample(group: CourseBundles[], checkTravel: boolean): Generate
   }
 }
 
-function findConflict(perCourse: CourseBundles[], checkTravel: boolean) {
+function better(a: GeneratedSchedule, b: GeneratedSchedule) {
+  return a.score - b.score || a.stats.gapMinutes - b.stats.gapMinutes;
+}
+
+function findConflict(perCourse: CourseBundles[], prefs: Preferences) {
+  const checkTravel = !!prefs.avoidTightTransfers;
   // The full group is already known to be impossible. Remove courses only
   // when a complete search proves the remaining group still cannot fit.
   let group = perCourse;
@@ -390,19 +395,46 @@ function findConflict(perCourse: CourseBundles[], checkTravel: boolean) {
   // Removing an unrelated course cannot fix a proven conflict. Try each
   // remaining candidate against the *full* plan, sharing the same work cap.
   // A budget stop produces no preview, never an unverified suggestion.
-  const previews: NonNullable<GenerateResult["previews"]> = [];
+  const witnesses: { deferred: string; bundles: Bundle[] }[] = [];
   for (const candidate of group) {
     if (remainingChecks <= 0) break;
     visitSchedules(
       perCourse.filter((entry) => entry !== candidate),
       checkTravel,
       (chosen) => {
-        previews.push({ deferred: candidate.course.id, bundles: [...chosen] });
+        witnesses.push({ deferred: candidate.course.id, bundles: [...chosen] });
         return true;
       },
       () => remainingChecks-- <= 0,
     );
   }
+  // Secure a feasible week for each deferral before spending any budget on
+  // preferences. Divide the remaining checks fairly, recycling unused shares.
+  const statsFor = createStatsCalculator();
+  function assess(bundles: Bundle[]): GeneratedSchedule {
+    const stats = statsFor(bundles);
+    return { bundles, stats, score: scoreSchedule(stats, bundles, prefs), transfers: [] };
+  }
+  const previews = witnesses.map(({ deferred, bundles }, index) => {
+    const subset = perCourse.filter(entry => entry.course.id !== deferred);
+    let best = assess(bundles);
+    let allowance = Math.floor(remainingChecks / (witnesses.length - index));
+    const truncated = subset.some(entry => entry.bundles.length > 1) && visitSchedules(
+      subset, checkTravel,
+      chosen => {
+        const candidate = assess(chosen);
+        if (better(candidate, best) < 0) best = { ...candidate, bundles: [...chosen] };
+        return false;
+      },
+      () => {
+        if (allowance <= 0) return true;
+        allowance--;
+        remainingChecks--;
+        return false;
+      },
+    );
+    return { ...best, deferred, truncated, transfers: scheduleTransfers(best.bundles) };
+  });
   return { conflicting: group.map(({ course }) => course.id), previews, example: conflictExample(group, checkTravel) };
 }
 
@@ -426,8 +458,6 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   // stays flat even when hundreds of thousands of schedules are valid.
   const best: GeneratedSchedule[] = [];
   const scheduleStats = createStatsCalculator();
-  const better = (a: GeneratedSchedule, b: GeneratedSchedule) =>
-    a.score - b.score || a.stats.gapMinutes - b.stats.gapMinutes;
   let explored = 0;
   const truncated = visitSchedules(perCourse, checkTravel, (chosen) => {
     explored++;
@@ -452,7 +482,7 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   });
   const result: GenerateResult = { schedules, explored, truncated, impossible: [] };
   if (options.explainConflicts && explored === 0) {
-    const { conflicting, previews, example } = findConflict(perCourse, checkTravel);
+    const { conflicting, previews, example } = findConflict(perCourse, prefs);
     if (example) result.example = example;
     result.conflicting = conflicting.sort((a, b) => order.get(a)! - order.get(b)!);
     result.previews = previews.sort((a, b) => order.get(a.deferred)! - order.get(b.deferred)!);

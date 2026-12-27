@@ -321,14 +321,22 @@ function ResultHeader({
           <section aria-label="Schedule alternatives" className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
             <h2 className="text-base font-semibold text-michigan">What if you took one course later?</h2>
             <p className="mt-1 mb-3 text-slate-600">
-              Each example fits the other offered courses with your current settings. Previewing keeps your plan unchanged.
+              Compare the weeks that fit your remaining courses. Your preferences rank the options. Your saved plan stays unchanged.
             </p>
-            {result.previews.map(({ deferred, bundles }) => (
+            {result.previews.map(({ deferred, bundles, stats, transfers, truncated }) => (
               <details key={deferred} className="border-t border-slate-200">
                 <summary className="cursor-pointer py-3 font-medium text-michigan">
-                  Preview without {names.get(deferred)}
+                  <span>Preview without {names.get(deferred)}</span>
+                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">
+                    {stats.days ? (
+                      <>{stats.days} class {stats.days === 1 ? "day" : "days"} · {formatMinutes(stats.earliestStart)} earliest start · {stats.gapMinutes ? formatGap(stats.gapMinutes) + " between classes" : "No gaps"}</>
+                    ) : "No fixed meeting times"}
+                    {transfers.length > 0 && <span className="font-semibold text-amber-900"> · Tight travel</span>}
+                  </span>
                 </summary>
-                <ul className="mb-3 space-y-3">
+                {truncated && <p className="mb-2 text-xs text-slate-600">Search limit reached. Another week may fit your preferences better.</p>}
+                <TransferWarnings transfers={transfers} codeOf={id => names.get(id) ?? id} />
+                <ul className="my-3 space-y-3">
                   {bundles.map(({ courseId, alternatives }) => (
                     <li key={courseId}>
                       <strong>{names.get(courseId)}</strong>
@@ -426,6 +434,12 @@ function Notice({ children, warn }: { children: React.ReactNode; warn?: boolean 
       {children}
     </div>
   );
+}
+
+function formatGap(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return [hours && hours + " hr", remainder && remainder + " min"].filter(Boolean).join(" ");
 }
 
 function ScheduleStats({ stats }: { stats: GenerateResult["schedules"][number]["stats"] }) {

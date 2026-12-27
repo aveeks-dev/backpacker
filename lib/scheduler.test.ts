@@ -291,3 +291,56 @@ test("a tight commute explains the passing period without claiming class overlap
   assert.equal(example.from.ref.courseId, "central");
   assert.equal(generateSchedules(pair, { explainConflicts: true }).example, undefined);
 });
+
+test("deferrals use the full planner's ranking, including late starts and compact weeks", () => {
+  const clash = ["a", "b"].map(id => course(id, [section("001","LEC","M","12:00","13:00")]));
+  const flexible = course("flex", [
+    section("001","LEC","M","08:00","09:00"),
+    section("002","LEC","T","11:00","12:00"),
+    section("003","LEC","M","10:00","11:00"),
+  ]);
+  const courses = [flexible, ...clash];
+  for (const [minimizeDays, expected] of [[true, "003"], [false, "002"]] as const) {
+    const preferences = { minimizeDays, preferLateStart: true, minimizeGaps: true };
+    const { previews } = generateSchedules(courses, { preferences, explainConflicts:true });
+    assert.equal(previews?.length, 2);
+    for (const preview of previews!) {
+      const full = generateSchedules(courses.filter(c => c.id !== preview.deferred), { preferences });
+      assert.equal(preview.truncated, false);
+      assert.equal(preview.score, full.schedules[0].score);
+      assert.deepEqual(preview.stats, full.schedules[0].stats);
+      assert.equal(preview.bundles.find(b => b.courseId === "flex")?.alternatives[0][0].number, expected);
+    }
+  }
+});
+
+test("deferrals retain travel warnings when the user permits a tight transfer", () => {
+  const courses = ["a","b"].map(id => course(id, [at(section("001","LEC","M","09:00","10:00"),"1670 BBB")]));
+  courses.push(course("other", [at(section("001","LEC","M","10:00","11:00"),"1800 CHEM")]));
+  const { previews } = generateSchedules(courses, { explainConflicts:true });
+  assert.equal(previews?.length, 2);
+  for (const preview of previews!) {
+    assert.equal(preview.transfers.length, 1);
+    assert.equal(preview.transfers[0].to.ref.courseId, "other");
+  }
+});
+
+test("a large ranking search still preserves both verified alternatives and reports its limit", () => {
+  const clash = ["a", "b"].map(id => course(id, [section("001", "LEC", "M", "12:00", "13:00")]));
+  // Four independent days give 14^4 combinations per deferral.
+  const flex = ["T", "W", "Th", "F"].map(day => course(day, Array.from({ length: 14 }, (_, i) => {
+    const hour = String(i + 7).padStart(2, "0");
+    return section(String(i + 1).padStart(3, "0"), "LEC", day, hour + ":00", hour + ":30");
+  })));
+  const { previews } = generateSchedules([...clash, ...flex], {
+    preferences: { preferLateStart: true },
+    explainConflicts: true,
+  });
+  assert.deepEqual(previews?.map(p => p.deferred), ["a", "b"]);
+  for (const preview of previews!) {
+    assert.equal(preview.truncated, true);
+    assert.equal(preview.bundles.length, 5);
+    assert.equal(preview.stats.earliestStart, 600);
+    assert.equal(preview.score, 0);
+  }
+});
