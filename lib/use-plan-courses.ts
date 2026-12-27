@@ -1,35 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Course } from "./courses";
+import { readCourseResponse } from "./course-response";
 
-/** Loads full course data (with sections) for the plan's ids. */
-export function usePlanCourses(
-  ids: string[],
-  { keepPrevious = true }: { keepPrevious?: boolean } = {},
-): Course[] | null {
+const empty: Course[] = [];
+type ResponseState = { key: string; attempt: number; courses: Course[] | null };
+
+/** Only expose a complete response for the active selection and retry. */
+export function usePlanCourses(ids: string[]) {
   const key = ids.join(",");
-  const [loaded, setLoaded] = useState<{ key: string; courses: Course[] } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState<ResponseState | null>(null);
 
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();
-    fetch(`/api/courses?ids=${encodeURIComponent(key)}`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`courses request failed: ${res.status}`);
-        return res.json();
-      })
-      .then((data: { courses: Course[] }) => setLoaded({ key, courses: data.courses }))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [key]);
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    let active = true;
 
-  // Calendar and Friends can display the previously loaded subset while loading.
-  // Plan needs a complete response before checking which IDs still exist.
-  return useMemo(() => {
-    if (!key) return [];
-    if (!loaded || (!keepPrevious && loaded.key !== key)) return null;
-    const wanted = new Set(key.split(","));
-    return loaded.courses.filter((c) => wanted.has(c.id));
-  }, [key, keepPrevious, loaded]);
+    async function load() {
+      try {
+        const res = await fetch(`/api/courses?ids=${encodeURIComponent(key)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error("Course request failed");
+        const courses = readCourseResponse(key.split(","), await res.json());
+        if (active) setResponse({ key, attempt, courses });
+      } catch {
+        if (active) setResponse({ key, attempt, courses: null });
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [key, attempt]);
+
+  const current = response?.key === key && response.attempt === attempt ? response : null;
+  return {
+    courses: key ? current?.courses ?? null : empty,
+    failed: !!key && current?.courses === null,
+    retry: () => setAttempt((value) => value + 1),
+  };
 }

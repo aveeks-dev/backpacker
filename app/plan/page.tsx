@@ -8,6 +8,7 @@ import type { Day, ScheduleSection } from "@/lib/registrar";
 import { generateSchedules, toMinutes, type GenerateResult, type Preferences } from "@/lib/scheduler";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
 import { usePlan } from "@/lib/use-plan";
+import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { replaceCalendarPicks } from "@/lib/use-calendar";
 import { CourseSearch } from "@/components/course-search";
@@ -47,7 +48,7 @@ function PlanPageInner() {
   const isViewingShared = sharedIds !== null;
   const ids = isViewingShared ? sharedIds : savedIds;
 
-  const courses = usePlanCourses(ids, { keepPrevious: false });
+  const { courses, failed, retry } = usePlanCourses(ids);
   // Drop saved ids the catalog no longer knows (renamed or removed courses, or
   // a mistyped shared link that was saved). Otherwise they count toward the
   // plan but have no row to remove them from.
@@ -109,7 +110,7 @@ function PlanPageInner() {
             {isViewingShared ? "Shared plan" : `My ${TERM_LABEL} plan`}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {ready && courses ? `${courses.length} course${courses.length === 1 ? "" : "s"} · ${credits} credits` : "Loading…"}
+            {ready && courses ? `${courses.length} course${courses.length === 1 ? "" : "s"} · ${credits} credits` : failed ? "Schedule unavailable" : "Loading…"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -122,7 +123,9 @@ function PlanPageInner() {
         </div>
       </div>
 
-      {ready && ids.length === 0 ? (
+      {failed ? (
+        <CourseRetry retry={retry} />
+      ) : ready && ids.length === 0 ? (
         <EmptyState onAdd={add} />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">

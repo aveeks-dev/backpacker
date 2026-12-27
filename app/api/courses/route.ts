@@ -13,7 +13,11 @@ export async function GET(request: NextRequest) {
   if (ids !== null) {
     const list = Array.from(new Set(ids.split(",").map((s) => s.trim()).filter(Boolean))).slice(0, MAX_IDS);
     const courses = getCoursesById(list);
-    return Response.json({ courses: params.get("summary") === "1" ? courses.map(toSummary) : courses });
+    const found = new Set(courses.map((course) => course.id));
+    return Response.json({
+      courses: params.get("summary") === "1" ? courses.map(toSummary) : courses,
+      missing: list.filter((id) => !found.has(id)),
+    });
   }
 
   const q = params.get("q") ?? "";

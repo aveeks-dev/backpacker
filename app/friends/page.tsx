@@ -8,6 +8,7 @@ import { TERM_DATES, pickedSections, sectionItems, type Picks } from "@/lib/cale
 import { busyFromBlocks, busyIntervals, codeFromText, decodeWeek, freeTogether, sharedClasses, weeksFromText, type Busy, type Interval } from "@/lib/friends";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMinutes } from "@/lib/format";
 import { useCalendar } from "@/lib/use-calendar";
+import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { MAX_FRIENDS, addFriend, useFriends, type AddResult } from "@/lib/use-friends";
 import { ShareWeek } from "@/components/share-week";
@@ -85,7 +86,7 @@ export default function FriendsPage() {
   const visible = people.filter((p) => !hidden.includes(p.key));
 
   const ids = useMemo(() => [...new Set(people.flatMap((p) => Object.keys(p.picks)))].sort(), [people]);
-  const courses = usePlanCourses(ids);
+  const { courses, failed, retry } = usePlanCourses(ids);
   const byId = useMemo(() => new Map((courses ?? []).map((c) => [c.id, c])), [courses]);
   const ready = calendar.mounted && friendsStore.mounted && courses !== null;
 
@@ -193,7 +194,7 @@ export default function FriendsPage() {
             })}
           </div>
 
-          {!ready ? (
+          {failed ? <CourseRetry retry={retry} /> : !ready ? (
             <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-500">Loading…</div>
           ) : (
             <WeekCalendar items={drawn} />
@@ -203,7 +204,7 @@ export default function FriendsPage() {
             times. Section times come from the Registrar&apos;s {TERM_DATES.label} schedule.
           </p>
 
-          <FreeTogether
+          {ready && <FreeTogether
             free={free}
             count={visible.length}
             minFree={minFree}
@@ -211,7 +212,7 @@ export default function FriendsPage() {
             showFree={showFree}
             onShowFree={setShowFree}
             hasFriends={friends.length > 0}
-          />
+          />}
         </div>
 
         <div className="space-y-4">
@@ -272,7 +273,7 @@ export default function FriendsPage() {
             </div>
           )}
 
-          <ClassesInCommon people={people} byId={byId} ready={ready} />
+          {ready && <ClassesInCommon people={people} byId={byId} ready={ready} />}
         </div>
       </div>
     </main>

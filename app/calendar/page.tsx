@@ -28,6 +28,7 @@ import { componentLabel, formatMeetings, formatMinutes } from "@/lib/format";
 import { generateSchedules } from "@/lib/scheduler";
 import { useCalendar } from "@/lib/use-calendar";
 import { usePlan } from "@/lib/use-plan";
+import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { findTightTransitions, sectionStops, zoneOf, ZONE_LABEL } from "@/lib/campus";
 import { CourseSearch } from "@/components/course-search";
@@ -46,7 +47,7 @@ export default function CalendarPage() {
   const plan = usePlan();
   const calendar = useCalendar();
   const { picks, blocks, setPicks } = calendar;
-  const courses = usePlanCourses(plan.ids);
+  const { courses, failed, retry } = usePlanCourses(plan.ids);
   const offered = useMemo(() => courses?.filter((c) => c.sections.length > 0) ?? [], [courses]);
   const notOffered = courses?.filter((c) => c.sections.length === 0) ?? [];
   const [hover, setHover] = useState<Hover>(null);
@@ -200,7 +201,7 @@ export default function CalendarPage() {
             Hover a section to preview it, and conflicts turn red.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {ready && <div className="flex flex-wrap gap-2">
           <button
             onClick={fillRest}
             disabled={offered.length === 0}
@@ -222,22 +223,24 @@ export default function CalendarPage() {
               Clear
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {ready && <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Credits" value={minCredits === maxCredits ? String(minCredits) : `${minCredits}–${maxCredits}`} tone={maxCredits > 18 ? "warn" : undefined} hint={maxCredits > 18 ? "Over 18 usually needs approval" : undefined} />
         <Stat label="Class hours / week" value={stats.classMinutes ? (Math.round((stats.classMinutes / 60) * 10) / 10).toString() : "0"} />
         <Stat label="Days on campus" value={String(stats.days)} />
         <Stat label="Conflicts" value={String(countConflicts(placed, conflicts))} tone={conflicts.size ? "bad" : "good"} />
-      </div>
+      </div>}
 
       {notice && <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900">{notice}</div>}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-3">
           <TransferWarnings transfers={transfers} codeOf={(id) => offered.find((c) => c.id === id)?.code ?? id} />
-          <WeekCalendar items={drawn} onCreate={newBlock} />
+          {failed ? <CourseRetry retry={retry} /> : ready ? (
+            <WeekCalendar items={drawn} onCreate={newBlock} />
+          ) : <p role="status">Loading your week…</p>}
           <p className="text-xs text-slate-500">
             Times come from the Registrar&apos;s {TERM_DATES.label} schedule. The calendar file repeats each class weekly from
             Jan 13 to Apr 27, skipping MLK Day and spring break, per the{" "}
@@ -257,9 +260,8 @@ export default function CalendarPage() {
             onPick={(c) => plan.ids.length < MAX_COURSES && plan.add(c.id)}
           />
 
-          {!ready ? (
-            <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-500">Loading…</div>
-          ) : offered.length === 0 ? (
+          {!ready ? null
+          : offered.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">
               Add the courses you&apos;re thinking about. They&apos;re shared with your{" "}
               <Link href="/plan" className="font-medium text-michigan underline">schedule generator</Link>, and you can also{" "}
