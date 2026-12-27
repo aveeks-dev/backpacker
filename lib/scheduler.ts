@@ -76,6 +76,8 @@ export type GenerateResult = {
   // Courses that have no valid option on their own (e.g. every section
   // breaks a hard limit, or every lecture/lab pairing overlaps).
   impossible: string[];
+  // A proven incompatible subset of courses, if one was requested and found.
+  conflicting?: string[];
 };
 
 export type GenerateOptions = {
@@ -84,6 +86,7 @@ export type GenerateOptions = {
   allowedSections?: Record<string, string[]>;
   maxExplored?: number;
   limit?: number;
+  explainConflicts?: boolean;
 };
 
 export function toMinutes(clock: string): number {
@@ -304,6 +307,50 @@ function scoreSchedule(stats: GeneratedSchedule["stats"], bundles: Bundle[], pre
   return score;
 }
 
+type CourseBundles = { course: SchedulableCourse; bundles: Bundle[] };
+
+function visitSchedules(
+  perCourse: CourseBundles[],
+  checkTravel: boolean,
+  visit: (chosen: Bundle[]) => boolean,
+  stopBeforeBundle?: () => boolean,
+): boolean {
+  const chosen: Bundle[] = [];
+  const occupied = new Uint32Array(MASK_WORDS);
+
+  function search(depth: number): boolean {
+    if (depth === perCourse.length) return visit(chosen);
+
+    for (const bundle of perCourse[depth].bundles) {
+      if (stopBeforeBundle?.()) return true;
+      if (overlaps(occupied, bundle.mask)) continue;
+      if (checkTravel && bundle.zoned.length > 0 && chosen.some((c) => tightBetween(c.zoned, bundle.zoned))) continue;
+      for (let i = 0; i < MASK_WORDS; i++) occupied[i] |= bundle.mask[i];
+      chosen.push(bundle);
+      if (search(depth + 1)) return true;
+      chosen.pop();
+      for (let i = 0; i < MASK_WORDS; i++) occupied[i] &= ~bundle.mask[i];
+    }
+    return false;
+  }
+
+  return search(0);
+}
+
+function findConflict(perCourse: CourseBundles[], checkTravel: boolean): string[] {
+  // The full group is already known to be impossible. Remove courses only
+  // when a complete search proves the remaining group still cannot fit.
+  let group = perCourse;
+  let remainingChecks = 50_000;
+  for (const course of perCourse) {
+    if (group.length <= 2 || remainingChecks <= 0) break;
+    const subset = group.filter((entry) => entry !== course);
+    const stopped = visitSchedules(subset, checkTravel, () => true, () => remainingChecks-- <= 0);
+    if (!stopped) group = subset;
+  }
+  return group.map(({ course }) => course.id);
+}
+
 export function generateSchedules(courses: SchedulableCourse[], options: GenerateOptions = {}): GenerateResult {
   const prefs = options.preferences ?? {};
   const maxExplored = options.maxExplored ?? 500_000;
@@ -325,15 +372,10 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   const best: GeneratedSchedule[] = [];
   const better = (a: GeneratedSchedule, b: GeneratedSchedule) =>
     a.score - b.score || a.stats.gapMinutes - b.stats.gapMinutes;
-  const chosen: Bundle[] = [];
-  const occupied = new Uint32Array(MASK_WORDS);
   let explored = 0;
-  let truncated = false;
-
-  const search = (depth: number) => {
-    if (truncated) return;
-    if (depth === perCourse.length) {
-      explored++;
+  const truncated = visitSchedules(perCourse, checkTravel, (chosen) => {
+    explored++;
+    if (limit > 0) {
       const stats = scheduleStats(chosen);
       const candidate: GeneratedSchedule = { bundles: chosen, stats, score: scoreSchedule(stats, chosen, prefs), transfers: [] };
       if (best.length < limit || better(candidate, best[best.length - 1]) < 0) {
@@ -342,21 +384,9 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
         best.splice(i, 0, { ...candidate, bundles: [...chosen] });
         if (best.length > limit) best.pop();
       }
-      if (explored >= maxExplored) truncated = true;
-      return;
     }
-    for (const bundle of perCourse[depth].bundles) {
-      if (overlaps(occupied, bundle.mask)) continue;
-      if (checkTravel && bundle.zoned.length > 0 && chosen.some((c) => tightBetween(c.zoned, bundle.zoned))) continue;
-      for (let i = 0; i < MASK_WORDS; i++) occupied[i] |= bundle.mask[i];
-      chosen.push(bundle);
-      search(depth + 1);
-      chosen.pop();
-      for (let i = 0; i < MASK_WORDS; i++) occupied[i] &= ~bundle.mask[i];
-      if (truncated) return;
-    }
-  };
-  search(0);
+    return explored >= maxExplored;
+  });
 
   // Present bundles in the order the user listed their courses.
   const order = new Map(courses.map((c, i) => [c.id, i]));
@@ -364,5 +394,9 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
     const bundles = [...s.bundles].sort((a, b) => order.get(a.courseId)! - order.get(b.courseId)!);
     return { ...s, bundles, transfers: scheduleTransfers(bundles) };
   });
-  return { schedules, explored, truncated, impossible: [] };
+  const result: GenerateResult = { schedules, explored, truncated, impossible: [] };
+  if (options.explainConflicts && explored === 0) {
+    result.conflicting = findConflict(perCourse, checkTravel).sort((a, b) => order.get(a)! - order.get(b)!);
+  }
+  return result;
 }
