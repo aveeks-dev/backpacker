@@ -15,7 +15,7 @@ import { replaceCalendarPicks } from "@/lib/use-calendar";
 import { CourseSearch } from "@/components/course-search";
 import { InstructorLinks } from "@/components/instructor-links";
 import { CampusTag, TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
-import { zoneOf } from "@/lib/campus";
+import { PASSING_MINUTES, ZONE_LABEL, zoneOf } from "@/lib/campus";
 import { ScheduleGrid, type GridBlock } from "./_components/schedule-grid";
 import { ShareButton } from "./_components/share-button";
 
@@ -315,6 +315,7 @@ function ResultHeader({
           <strong className="block">These courses can’t fit together</strong>
           {codes.join(", ")} · {travelChecked ? "Checked class times and campus travel." : "Checked class times."}
         </Notice>
+        {result.example && <ConflictExample example={result.example} names={names} />}
         {!!result.previews?.length && (
           <section aria-label="Schedule alternatives" className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
             <h2 className="text-base font-semibold text-michigan">What if you took one course later?</h2>
@@ -377,6 +378,40 @@ function ResultHeader({
         </button>
       </div>
     </div>
+  );
+}
+
+function ConflictExample({ example, names }: {
+  example: NonNullable<GenerateResult["example"]>;
+  names: Map<string, string>;
+}) {
+  const { from, to } = example;
+  const end = Math.min(from.end, to.end);
+  return (
+    <section aria-label="Example conflict" className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Example conflict · {DAY_LABELS[from.day]}</p>
+      <h2 className="mt-1 text-base font-semibold text-michigan">
+        {example.kind === "travel" ?
+          `${ZONE_LABEL[from.zone!]} to ${ZONE_LABEL[to.zone!]} · ${example.needed - example.minutes} min short` :
+          `${end - to.start} min overlap · ${formatMinutes(to.start)}–${formatMinutes(end)}`}
+      </h2>
+      {example.kind === "travel" && (
+        <p className="mt-1 text-slate-600">
+          {example.minutes === PASSING_MINUTES
+            ? `Only the ${PASSING_MINUTES}-minute passing period separates these classes.`
+            : `You have ${example.minutes} min including passing time.`}{" "}
+          The trip takes about {example.needed} min.
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-slate-100">
+        {[from, to].map(({ ref, start, end }) => (
+          <li key={ref.courseId} className="flex flex-col gap-x-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <span><strong>{names.get(ref.courseId)}</strong> · {componentLabel(ref.section.component)} {ref.section.number}</span>
+            <span className="text-slate-600 tabular-nums">{formatMinutes(start)}–{formatMinutes(end)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

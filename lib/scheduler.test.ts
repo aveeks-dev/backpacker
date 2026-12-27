@@ -264,3 +264,30 @@ test("daily spans handle duplicate meetings, an intervening class and multiple d
   const { schedules } = generateSchedules([course("a", [lecture]), course("b", [middle])]);
   assert.deepEqual(schedules[0].stats, { days: 2, gapMinutes: 45, earliestStart: 540, latestEnd: 780 });
 });
+
+test("conflict examples use locked meetings and exact minutes inside a longer class", () => {
+  const lab = course("lab", [section("001", "LAB", "F", "12:00", "13:00"), section("002", "LAB", "Th", "10:10", "10:48")]);
+  const lecture = course("lecture", [section("003", "LEC", "TTh", "10:00", "11:00")]);
+  const options = { explainConflicts: true, allowedSections: { lab: ["002"] } };
+  const { example } = generateSchedules([lab, lecture], options);
+  assert.equal(example?.kind, "overlap");
+  assert.equal(example.from.ref.courseId, "lecture");
+  assert.equal(example.from.day, "Th");
+  assert.equal(example.to.ref.section.number, "002");
+  assert.equal(example.to.end - example.to.start, 38);
+  assert.equal(generateSchedules([lab, lecture], { explainConflicts: true }).example, undefined);
+});
+
+test("a tight commute explains the passing period without claiming class overlap", () => {
+  const early = section("001", "LEC", "M", "09:00", "10:00");
+  const late = section("002", "LEC", "M", "10:00", "11:00");
+  early.meetings[0].location = "100 AH";
+  late.meetings[0].location = "1670 BBB";
+  const pair = [course("north", [late]), course("central", [early])];
+  const { example } = generateSchedules(pair, { explainConflicts: true, preferences: { avoidTightTransfers: true } });
+  assert.equal(example?.kind, "travel");
+  assert.equal(example.minutes, 10);
+  assert.equal(example.needed, 25);
+  assert.equal(example.from.ref.courseId, "central");
+  assert.equal(generateSchedules(pair, { explainConflicts: true }).example, undefined);
+});

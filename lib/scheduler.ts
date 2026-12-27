@@ -78,6 +78,8 @@ export type GenerateResult = {
   impossible: string[];
   // A proven incompatible subset of courses, if one was requested and found.
   conflicting?: string[];
+  // One concrete clash, not necessarily common to every combination.
+  example?: { kind: "overlap"; from: Stop<SectionRef>; to: Stop<SectionRef> } | ({ kind: "travel" } & Transfer);
   // Complete witnesses for all remaining courses, under the current constraints.
   previews?: { deferred: string; bundles: Bundle[] }[];
 };
@@ -352,6 +354,28 @@ function visitSchedules(
   return search(0);
 }
 
+// A proven incompatible group has no valid combination, so its first
+// combination must also fail. Explain that one without another search.
+// Inspect actual meeting times, not rounded mask boundaries.
+function conflictExample(group: CourseBundles[], checkTravel: boolean): GenerateResult["example"] {
+  const bundles = group.map(({ bundles }) => bundles[0]);
+  const stops = bundles.flatMap(({ courseId, alternatives }) =>
+    alternatives[0].flatMap((section) => sectionStops(section, { courseId, section })),
+  ).sort(byTime);
+  for (let i = 0; i < stops.length; i++) {
+    const from = stops[i];
+    for (let j = i + 1; j < stops.length; j++) {
+      const to = stops[j];
+      if (from.day !== to.day || to.start >= from.end) break;
+      if (from.ref.courseId !== to.ref.courseId) return { kind: "overlap", from, to };
+    }
+  }
+  if (checkTravel) {
+    const transfer = scheduleTransfers(bundles)[0];
+    if (transfer) return { kind: "travel", ...transfer };
+  }
+}
+
 function findConflict(perCourse: CourseBundles[], checkTravel: boolean) {
   // The full group is already known to be impossible. Remove courses only
   // when a complete search proves the remaining group still cannot fit.
@@ -379,7 +403,7 @@ function findConflict(perCourse: CourseBundles[], checkTravel: boolean) {
       () => remainingChecks-- <= 0,
     );
   }
-  return { conflicting: group.map(({ course }) => course.id), previews };
+  return { conflicting: group.map(({ course }) => course.id), previews, example: conflictExample(group, checkTravel) };
 }
 
 export function generateSchedules(courses: SchedulableCourse[], options: GenerateOptions = {}): GenerateResult {
@@ -428,7 +452,8 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   });
   const result: GenerateResult = { schedules, explored, truncated, impossible: [] };
   if (options.explainConflicts && explored === 0) {
-    const { conflicting, previews } = findConflict(perCourse, checkTravel);
+    const { conflicting, previews, example } = findConflict(perCourse, checkTravel);
+    if (example) result.example = example;
     result.conflicting = conflicting.sort((a, b) => order.get(a)! - order.get(b)!);
     result.previews = previews.sort((a, b) => order.get(a.deferred)! - order.get(b.deferred)!);
   }
