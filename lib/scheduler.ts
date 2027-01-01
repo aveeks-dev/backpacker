@@ -78,10 +78,11 @@ export type GenerateResult = {
   impossible: string[];
   // A proven incompatible subset of courses, if one was requested and found.
   conflicting?: string[];
+  alternativesIncomplete?: boolean;
   // One concrete clash, not necessarily common to every combination.
   example?: { kind: "overlap"; from: Stop<SectionRef>; to: Stop<SectionRef> } | ({ kind: "travel" } & Transfer);
   // Complete witnesses for all remaining courses, under the current constraints.
-  previews?: (GeneratedSchedule & { deferred: string; truncated: boolean })[];
+  previews?: (GeneratedSchedule & { deferred: string[]; truncated: boolean })[];
 };
 
 export type GenerateOptions = {
@@ -395,19 +396,36 @@ function findConflict(perCourse: CourseBundles[], prefs: Preferences) {
   // Removing an unrelated course cannot fix a proven conflict. Try each
   // remaining candidate against the *full* plan, sharing the same work cap.
   // A budget stop produces no preview, never an unverified suggestion.
-  const witnesses: { deferred: string; bundles: Bundle[] }[] = [];
-  for (const candidate of group) {
-    if (remainingChecks <= 0) break;
+  const witnesses: { deferred: string[]; bundles: Bundle[] }[] = [];
+  function tryWithout(removed: CourseBundles[]) {
     visitSchedules(
-      perCourse.filter((entry) => entry !== candidate),
+      perCourse.filter(entry => !removed.includes(entry)),
       checkTravel,
-      (chosen) => {
-        witnesses.push({ deferred: candidate.course.id, bundles: [...chosen] });
+      chosen => {
+        witnesses.push({ deferred: removed.map(entry => entry.course.id), bundles: [...chosen] });
         return true;
       },
       () => remainingChecks-- <= 0,
     );
   }
+  for (const candidate of group) {
+    if (remainingChecks <= 0) break;
+    tryWithout([candidate]);
+  }
+  // Only escalate after ruling out every single deferral. At least one
+  // member of a successful pair must belong to the proven conflict, but
+  // the second may solve an independent clash anywhere in the plan.
+  if (!witnesses.length && remainingChecks > 0 && perCourse.length > 2) {
+    pairs: for (let i = 0; i < perCourse.length; i++) {
+      for (let j = i + 1; j < perCourse.length; j++) {
+        if (remainingChecks <= 0) break pairs;
+        if (group.includes(perCourse[i]) || group.includes(perCourse[j])) {
+          tryWithout([perCourse[i], perCourse[j]]);
+        }
+      }
+    }
+  }
+  const alternativesIncomplete = remainingChecks <= 0;
   // Secure a feasible week for each deferral before spending any budget on
   // preferences. Divide the remaining checks fairly, recycling unused shares.
   const statsFor = createStatsCalculator();
@@ -416,7 +434,7 @@ function findConflict(perCourse: CourseBundles[], prefs: Preferences) {
     return { bundles, stats, score: scoreSchedule(stats, bundles, prefs), transfers: [] };
   }
   const previews = witnesses.map(({ deferred, bundles }, index) => {
-    const subset = perCourse.filter(entry => entry.course.id !== deferred);
+    const subset = perCourse.filter(entry => !deferred.includes(entry.course.id));
     let best = assess(bundles);
     let allowance = Math.floor(remainingChecks / (witnesses.length - index));
     const truncated = subset.some(entry => entry.bundles.length > 1) && visitSchedules(
@@ -435,7 +453,7 @@ function findConflict(perCourse: CourseBundles[], prefs: Preferences) {
     );
     return { ...best, deferred, truncated, transfers: scheduleTransfers(best.bundles) };
   });
-  return { conflicting: group.map(({ course }) => course.id), previews, example: conflictExample(group, checkTravel) };
+  return { alternativesIncomplete, conflicting: group.map(({ course }) => course.id), previews, example: conflictExample(group, checkTravel) };
 }
 
 export function generateSchedules(courses: SchedulableCourse[], options: GenerateOptions = {}): GenerateResult {
@@ -482,10 +500,16 @@ export function generateSchedules(courses: SchedulableCourse[], options: Generat
   });
   const result: GenerateResult = { schedules, explored, truncated, impossible: [] };
   if (options.explainConflicts && explored === 0) {
-    const { conflicting, previews, example } = findConflict(perCourse, prefs);
+    const { conflicting, previews, example, alternativesIncomplete } = findConflict(perCourse, prefs);
+    if (alternativesIncomplete) result.alternativesIncomplete = true;
     if (example) result.example = example;
     result.conflicting = conflicting.sort((a, b) => order.get(a)! - order.get(b)!);
-    result.previews = previews.sort((a, b) => order.get(a.deferred)! - order.get(b.deferred)!);
+    const compareIds = (a: string, b: string) => order.get(a)! - order.get(b)!;
+    for (const preview of previews) preview.deferred.sort(compareIds);
+    result.previews = previews.sort((a, b) =>
+      compareIds(a.deferred[0], b.deferred[0]) ||
+      (a.deferred.length > 1 ? compareIds(a.deferred[1], b.deferred[1]) : 0)
+    );
   }
   return result;
 }

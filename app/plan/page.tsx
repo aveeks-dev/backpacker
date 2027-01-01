@@ -365,16 +365,24 @@ function ResultHeader({
           {codes.join(", ")} · {travelChecked ? "Checked class times and campus travel." : "Checked class times."}
         </Notice>
         {result.example && <ConflictExample example={result.example} names={names} />}
+        {result.alternativesIncomplete ? (
+          <p className="text-sm text-slate-600">Search limit reached. Some alternatives may be missing.</p>
+        ) : !result.previews?.length && (
+          <p className="text-sm text-slate-600">Even moving two courses to another term won’t resolve every conflict. Try changing your time limits or unlocking sections.</p>
+        )}
         {!!result.previews?.length && (
           <section aria-label="Schedule alternatives" className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
-            <h2 className="text-base font-semibold text-michigan">What if you took one course later?</h2>
+            <h2 className="text-base font-semibold text-michigan">{result.previews[0].deferred.length === 2 ? "Two courses need to move" : "What if you took one course later?"}</h2>
             <p className="mt-1 mb-3 text-slate-600">
-              Compare the weeks that fit your remaining courses. Your preferences rank the options. Your saved plan stays unchanged.
+              {result.previews[0].deferred.length === 2 && "No single deferral works with these settings. "}
+              {result.previews.length === 1
+                ? "This week fits the remaining courses."
+                : "Compare the weeks that fit your remaining courses."} Your saved plan stays unchanged.
             </p>
             {result.previews.map(({ deferred, bundles, stats, transfers, truncated }) => (
-              <details key={deferred} className="border-t border-slate-200">
+              <details key={JSON.stringify(deferred)} className="border-t border-slate-200">
                 <summary className="cursor-pointer py-3 font-medium text-michigan">
-                  <span>Preview without {names.get(deferred)}</span>
+                  <span>Preview without {deferred.map(id => names.get(id)).join(" and ")}</span>
                   <span className="mt-1 block text-xs font-normal leading-5 text-slate-600">
                     {stats.days ? (
                       <>{stats.days} class {stats.days === 1 ? "day" : "days"} · {formatMinutes(stats.earliestStart)} earliest start · {stats.gapMinutes ? formatGap(stats.gapMinutes) + " between classes" : "No gaps"}</>
