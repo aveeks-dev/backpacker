@@ -243,8 +243,8 @@ test("deferral previews retain unrelated courses and respect locked sections", (
     course("other", [section("003", "LEC", "W", "12:00", "13:00")])];
   const options = { explainConflicts: true, allowedSections: { a: ["002"] } };
   const { previews } = generateSchedules(courses, options);
-  assert.deepEqual(previews?.map(p => p.deferred), ["a", "b", "c"]);
-  for (const { deferred, bundles } of previews!) {
+  assert.deepEqual(previews?.map(p => p.deferred[0]), ["a", "b", "c"]);
+  for (const { deferred: [deferred], bundles } of previews!) {
     assert.deepEqual(bundles.map(b => b.courseId).sort(), courses.map(c => c.id).filter(id => id !== deferred));
     if (deferred !== "a") assert.equal(bundles.find(b => b.courseId === "a")!.alternatives[0][0].number, "002");
     assert.equal(new Set(bundles.map(b => b.intervals[0].start)).size, 3);
@@ -254,7 +254,23 @@ test("deferral previews retain unrelated courses and respect locked sections", (
 test("two disjoint conflicts have no single-course fix", () => {
   const courses = ["a", "b", "c", "d"].map((id, i) =>
     course(id, [section("001", "LEC", i < 2 ? "M" : "W", "09:00", "10:00")]));
-  assert.deepEqual(generateSchedules(courses, { explainConflicts: true }).previews, []);
+  courses.push(course("free", [section("001", "LEC", "T", "09:00", "10:00")]));
+  const { previews } = generateSchedules(courses, { explainConflicts: true });
+  assert.deepEqual(previews?.map(p => p.deferred), [["a","c"], ["a","d"], ["b","c"], ["b","d"]]);
+  for (const preview of previews!) {
+    const kept = courses.filter(c => !preview.deferred.includes(c.id));
+    assert.equal(kept.length, 3);
+    assert.deepEqual(preview.stats, generateSchedules(kept).schedules[0].stats);
+    assert.ok(preview.bundles.some(b => b.courseId === "free"));
+  }
+});
+
+test("three independent clashes exceed the two-course preview limit", () => {
+  const courses = ["M","M","W","W","F","F"].map((day, i) =>
+    course(String(i), [section("001", "LEC", day, "09:00", "10:00")]));
+  const result = generateSchedules(courses, { explainConflicts: true });
+  assert.deepEqual(result.previews, []);
+  assert.ok(!result.alternativesIncomplete);
 });
 
 test("daily spans handle duplicate meetings, an intervening class and multiple days", () => {
@@ -305,7 +321,7 @@ test("deferrals use the full planner's ranking, including late starts and compac
     const { previews } = generateSchedules(courses, { preferences, explainConflicts:true });
     assert.equal(previews?.length, 2);
     for (const preview of previews!) {
-      const full = generateSchedules(courses.filter(c => c.id !== preview.deferred), { preferences });
+      const full = generateSchedules(courses.filter(c => !preview.deferred.includes(c.id)), { preferences });
       assert.equal(preview.truncated, false);
       assert.equal(preview.score, full.schedules[0].score);
       assert.deepEqual(preview.stats, full.schedules[0].stats);
@@ -336,11 +352,46 @@ test("a large ranking search still preserves both verified alternatives and repo
     preferences: { preferLateStart: true },
     explainConflicts: true,
   });
-  assert.deepEqual(previews?.map(p => p.deferred), ["a", "b"]);
+  assert.deepEqual(previews?.map(p => p.deferred[0]), ["a", "b"]);
   for (const preview of previews!) {
     assert.equal(preview.truncated, true);
     assert.equal(preview.bundles.length, 5);
     assert.equal(preview.stats.earliestStart, 600);
     assert.equal(preview.score, 0);
   }
+});
+
+test("Winter 2027 pair previews match exhaustive removal under campus travel limits", () => {
+  const { courses } = JSON.parse(readFileSync(new URL("../data/schedule/WN2027.json", import.meta.url), "utf8")) as {
+    courses: ScheduleCourse[];
+  };
+  const plan = ["aas-473", "eecs-398", "eecs-440", "eecs-542"].map(id => courses.find(c => c.id === id)!);
+  const preferences = { avoidTightTransfers: true, preferLateStart: true, minimizeGaps: true };
+  const result = generateSchedules(plan, { preferences, explainConflicts: true });
+  const pairs: string[][] = [];
+  for (const [i, first] of plan.entries()) {
+    const rest = plan.filter(c => c !== first);
+    assert.equal(generateSchedules(rest, { preferences }).explored, 0);
+    for (const second of plan.slice(i + 1)) {
+      if (generateSchedules(rest.filter(c => c !== second), { preferences }).explored) {
+        pairs.push([first.id, second.id]);
+      }
+    }
+  }
+  assert.deepEqual(pairs, [["aas-473", "eecs-440"]]);
+  assert.deepEqual(result.previews?.map(p => p.deferred), pairs);
+  assert.deepEqual(result.previews?.[0].transfers, []);
+  assert.equal(result.previews?.[0].stats.days, 2);
+});
+
+test("a budget stop never claims that two deferrals are necessary", () => {
+  const flex = ["T", "W", "Th", "F"].map(day => course(day, Array.from({ length: 14 }, (_, i) => {
+    const hour = String(i + 7).padStart(2, "0");
+    return section(String(i + 1).padStart(3, "0"), "LEC", day, hour + ":00", hour + ":30");
+  })));
+  const clash = ["a", "b"].map(id => course(id, Array.from({ length: 14 }, (_, i) =>
+    section(String(i + 1).padStart(3, "0"), "LEC", "M", "09:00", "11:" + String(i * 4).padStart(2, "0")))));
+  const result = generateSchedules([...flex, ...clash], { explainConflicts: true });
+  assert.equal(result.alternativesIncomplete, true);
+  assert.deepEqual(result.previews, []);
 });
