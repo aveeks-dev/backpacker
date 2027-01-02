@@ -40,6 +40,8 @@ export default function PlanPage() {
 
 function PlanPageInner() {
   const { ids: savedIds, mounted, add, remove, clear, replace } = usePlan();
+  const [lastImport, setLastImport] = useState<{ before: string[]; after: string[] } | null>(null);
+  const [stale, setStale] = useState(false);
   const params = useSearchParams();
   const router = useRouter();
 
@@ -127,13 +129,41 @@ function PlanPageInner() {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+      {stale && (
+        <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-950">
+          Your plan changed before this edit could be saved. Check the latest courses and try again.
+          <button className="ml-2 py-2 font-semibold underline" onClick={() => setStale(false)}>Dismiss</button>
+        </p>
+      )}
+      {!isViewingShared && lastImport?.after === savedIds && (
+        <section aria-label="Plan import" className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm">
+          <p role="status" className="min-w-0 flex-1 basis-64 wrap-anywhere text-slate-700">
+            <strong>Shared courses imported.</strong>{" "}
+            {lastImport.before.length
+              ? "Undo to restore " + courseLabels(lastImport.before) + "."
+              : "Undo to return to an empty plan."}
+          </p>
+          <button
+            className="rounded-md border border-slate-300 bg-white px-4 py-2.5 font-semibold hover:bg-slate-100"
+            onClick={() => {
+              setStale(!replace(lastImport.before));
+              setLastImport(null);
+            }}
+          >
+            Undo import
+          </button>
+        </section>
+      )}
       {isViewingShared && mounted && courses && (
         <SharedBanner
           key={JSON.stringify([sharedIds, savedIds])}
           sharedIds={sharedIds}
           savedIds={savedIds}
           onImport={(next) => {
-            replace(next);
+            const after = replace(next);
+            setStale(!after);
+            if (!after) return;
+            setLastImport({ before: savedIds, after });
             router.push("/plan");
           }}
         />
@@ -689,6 +719,10 @@ function ChosenSections({
   );
 }
 
+function courseLabels(ids: string[]) {
+  return ids.map((id) => id.replaceAll("-", " ").toUpperCase()).join(", ");
+}
+
 function SharedBanner({
   sharedIds,
   savedIds,
@@ -701,7 +735,6 @@ function SharedBanner({
   const temporary = useTemporaryStorage();
   const [review, setReview] = useState(false);
   const { added, removed, merged, same } = comparePlans(savedIds, sharedIds);
-  const label = (ids: string[]) => ids.map((id) => id.replaceAll("-", " ").toUpperCase()).join(", ");
   const primary = "rounded-md bg-michigan px-4 py-2.5 font-semibold text-white hover:bg-michigan-light";
   const secondary = "rounded-md border border-slate-300 bg-white px-4 py-2.5 font-semibold hover:bg-slate-100";
   return (
@@ -709,10 +742,10 @@ function SharedBanner({
       <div className="space-y-1 wrap-anywhere text-slate-700">
         {same ? <p>These courses match your {temporary ? "plan in this tab" : "saved plan"}.</p> : (
           <>
-            {added.length > 0 && <p><strong>New to you</strong> · {label(added)}</p>}
-            {removed.length > 0 && <p><strong>Only in your plan</strong> · {label(removed)}</p>}
+            {added.length > 0 && <p><strong>New to you</strong> · {courseLabels(added)}</p>}
+            {removed.length > 0 && <p><strong>Only in your plan</strong> · {courseLabels(removed)}</p>}
             {!merged && <p>Combining these plans would exceed the {MAX_COURSES}-course limit.</p>}
-            {review && <p role="alert" className="font-semibold text-red-800">Replacing your plan will remove {label(removed)}.</p>}
+            {review && <p role="alert" className="font-semibold text-red-800">Replacing your plan will remove {courseLabels(removed)}.</p>}
           </>
         )}
       </div>
