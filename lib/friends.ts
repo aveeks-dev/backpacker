@@ -67,19 +67,21 @@ function validBusy(b: Busy): boolean {
 /** A week as a short base64url code for the part of a link after #w=. */
 export function encodeWeek(week: Week): string {
   const courses = Object.entries(week.picks)
-    .map(([id, numbers]) => [id, [...new Set(numbers.filter((n) => SECTION.test(n)))].sort().slice(0, MAX_SECTIONS)] as const)
+    .map(([id, numbers]) => [id, [...new Set(numbers.filter((n) => SECTION.test(n)))].sort()] as const)
     .filter(([id, numbers]) => COURSE_ID.test(id) && numbers.length > 0)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(0, MAX_COURSES)
-    .map(([id, numbers]) => `${id}:${numbers.join(".")}`);
+    .sort(([a], [b]) => a.localeCompare(b));
   const busy = [
     ...new Set(
       week.busy
         .filter(validBusy)
         .map((b) => `${sortDays(b.days).map((d) => DAY_CODE[d]).join("")}${b.start.toString(36)}-${b.end.toString(36)}`),
     ),
-  ].slice(0, MAX_BUSY);
-  return toBase64Url([VERSION, cleanName(week.name), courses.join(","), busy.join(",")].join("~"));
+  ];
+  if (courses.length > MAX_COURSES || courses.some(([, numbers]) => numbers.length > MAX_SECTIONS) || busy.length > MAX_BUSY) {
+    throw new RangeError("Week exceeds link limits");
+  }
+  const entries = courses.map(([id, numbers]) => `${id}:${numbers.join(".")}`);
+  return toBase64Url([VERSION, cleanName(week.name), entries.join(","), busy.join(",")].join("~"));
 }
 
 /** The week in a code, or null for anything malformed. Never throws. */
