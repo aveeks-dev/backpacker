@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Course } from "@/lib/courses";
 import type { Day } from "@/lib/registrar";
 import { TERM_DATES, pickedSections, sectionItems, type Picks } from "@/lib/calendar";
-import { busyFromBlocks, busyIntervals, codeFromText, decodeWeek, freeTogether, sharedClasses, weeksFromText, type Busy, type Interval } from "@/lib/friends";
+import { availabilityGaps, busyFromBlocks, busyIntervals, codeFromText, decodeWeek, freeTogether, sharedClasses, weeksFromText, type Busy, type Interval } from "@/lib/friends";
 import { DAY_LABELS, WEEKDAYS, componentLabel, formatMinutes } from "@/lib/format";
 import { useCalendar } from "@/lib/use-calendar";
 import { CourseRetry } from "@/components/course-retry";
@@ -103,10 +103,13 @@ export default function FriendsPage() {
     return map;
   }, [people, byId]);
 
-  const free = useMemo(
-    () => freeTogether(visible.flatMap((p) => busyOf.get(p.key) ?? []), { minLength: minFree }),
-    [visible, busyOf, minFree],
-  );
+  const incomplete = visible.flatMap(person => {
+    const gaps = availabilityGaps(person.picks, person.busy, byId);
+    return gaps.length ? [{ person, gaps }] : [];
+  });
+  const tentative = incomplete.length > 0;
+
+  const free = freeTogether(visible.flatMap((p) => busyOf.get(p.key) ?? []), { minLength: minFree });
 
   const drawn: DrawItem[] = [];
   for (const p of visible) {
@@ -127,7 +130,7 @@ export default function FriendsPage() {
     });
   }
   if (showFree && visible.length > 1) {
-    for (const f of free) drawn.push({ key: `free-${f.day}-${f.start}`, ...f, title: "Free", subtitle: duration(f.end - f.start), detail: "", colorIndex: 0, kind: "block", look: FREE_LOOK });
+    for (const f of free) drawn.push({ key: `free-${f.day}-${f.start}`, ...f, title: tentative ? "Possible" : "Free", subtitle: duration(f.end - f.start), detail: "", colorIndex: 0, kind: "block", look: tentative ? "border-dashed border-amber-400 bg-amber-50/70 text-amber-900" : FREE_LOOK });
   }
 
   function addPasted() {
@@ -194,6 +197,18 @@ export default function FriendsPage() {
             })}
           </div>
 
+          {ready && tentative && friends.length > 0 && (
+            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <p className="font-semibold">Check these schedules before picking a time</p>
+              <ul className="my-1 list-inside list-disc wrap-anywhere">
+                {incomplete.map(({ person, gaps }) => (
+                  <li key={person.key}><strong>{person.name}</strong> · {gaps.join(", ")}</li>
+                ))}
+              </ul>
+              <p>Possible gaps use only known times. Confirm missing times or hide a name to compare the others.</p>
+            </div>
+          )}
+
           {failed ? <CourseRetry retry={retry} /> : !ready ? (
             <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-500">Loading…</div>
           ) : (
@@ -205,6 +220,7 @@ export default function FriendsPage() {
           </p>
 
           {ready && <FreeTogether
+            tentative={tentative && friends.length > 0}
             free={free}
             count={visible.length}
             minFree={minFree}
@@ -288,6 +304,7 @@ function summarize(results: { name: string; result: AddResult }[]): Notice {
 }
 
 function FreeTogether({
+  tentative,
   free,
   count,
   minFree,
@@ -296,6 +313,7 @@ function FreeTogether({
   onShowFree,
   hasFriends,
 }: {
+  tentative: boolean;
   free: Interval[];
   count: number;
   minFree: number;
@@ -308,7 +326,7 @@ function FreeTogether({
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-slate-500">Free together</h2>
+        <h2 className="text-xs font-semibold text-slate-500">{tentative ? "Possible gaps" : "Free together"}</h2>
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <label className="flex items-center gap-1.5">
             At least
@@ -333,6 +351,7 @@ function FreeTogether({
           ? "Add a friend to find time you're both free."
           : count === 0
             ? "Tap a name above to include someone."
+            : tentative ? "Weekdays, 8am–8pm. Missing times could overlap these gaps."
             : `Weekdays, 8am–8pm, when ${count === 1 ? "the one person shown is" : count === 2 ? "both people shown are" : `all ${count} people shown are`} free.`}
       </p>
       {count > 0 && hasFriends && (
@@ -347,9 +366,9 @@ function FreeTogether({
                 ) : (
                   <ul className="mt-1 space-y-1">
                     {slots.map((s) => (
-                      <li key={s.start} className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-1 text-xs text-emerald-900">
+                      <li key={s.start} className={`rounded border px-1.5 py-1 text-xs ${tentative ? "border-amber-200 bg-amber-50 text-amber-950" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
                         {formatMinutes(s.start)}–{formatMinutes(s.end)}
-                        <span className="block text-[10px] text-emerald-700">{duration(s.end - s.start)}</span>
+                        <span className="block text-[10px]">{duration(s.end - s.start)}</span>
                       </li>
                     ))}
                   </ul>
