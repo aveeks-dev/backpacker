@@ -32,6 +32,8 @@ import { usePlan } from "@/lib/use-plan";
 import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { findTightTransitions, sectionStops, zoneOf, ZONE_LABEL } from "@/lib/campus";
+import { MAX_COURSES } from "@/lib/shared-plan";
+import { PlanCapacity } from "@/components/plan-capacity";
 import { CourseSearch } from "@/components/course-search";
 import { ShareWeek } from "@/components/share-week";
 import { TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
@@ -39,7 +41,6 @@ import { COLORS } from "@/app/plan/_components/schedule-grid";
 import { WeekCalendar, type DrawItem } from "./_components/week-calendar";
 import { BlockEditor, toClock } from "./_components/block-editor";
 
-const MAX_COURSES = 8;
 const COLLAPSED_SECTIONS = 6;
 
 type Hover = { courseId: string; section: ScheduleSection } | null;
@@ -253,13 +254,17 @@ export default function CalendarPage() {
         </div>
 
         <div className="space-y-4">
-          <CourseSearch
-            label="Add a course"
-            placeholder={plan.ids.length >= MAX_COURSES ? `Up to ${MAX_COURSES} courses` : "Add a course, like EECS 281…"}
-            exclude={plan.ids}
-            offeredOnly
-            onPick={(c) => plan.ids.length < MAX_COURSES && plan.add(c.id)}
-          />
+          {plan.ids.length >= MAX_COURSES ? (
+            <PlanCapacity count={plan.ids.length} />
+          ) : (
+            <CourseSearch
+              label="Add a course"
+              placeholder="Add a course, like EECS 281…"
+              exclude={plan.ids}
+              offeredOnly
+              onPick={(c) => plan.add(c.id)}
+            />
+          )}
 
           {!ready ? null
           : offered.length === 0 ? (

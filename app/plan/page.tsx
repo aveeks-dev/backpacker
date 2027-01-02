@@ -14,6 +14,7 @@ import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { replaceCalendarPicks, useCalendar } from "@/lib/use-calendar";
 import { busyWindows, blockOverlaps } from "@/lib/calendar";
+import { PlanCapacity } from "@/components/plan-capacity";
 import { CourseSearch } from "@/components/course-search";
 import { InstructorLinks } from "@/components/instructor-links";
 import { CampusTag, TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
@@ -238,13 +239,17 @@ function PlanPageInner() {
 
           <div className="space-y-4">
             {!isViewingShared && (
-              <CourseSearch
-                label="Add a course to your plan"
-                placeholder={ids.length >= MAX_COURSES ? `Up to ${MAX_COURSES} courses` : "Add a course…"}
-                exclude={ids}
-                offeredOnly
-                onPick={(c) => ids.length < MAX_COURSES && add(c.id)}
-              />
+              ids.length >= MAX_COURSES ? (
+                <PlanCapacity count={ids.length} />
+              ) : (
+                <CourseSearch
+                  label="Add a course to your plan"
+                  placeholder="Add a course…"
+                  exclude={ids}
+                  offeredOnly
+                  onPick={(c) => add(c.id)}
+                />
+              )
             )}
             <PreferencesPanel prefs={prefs} onChange={setPrefs} />
             {notOffered.length > 0 && (

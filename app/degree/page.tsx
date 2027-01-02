@@ -23,6 +23,7 @@ import {
 } from "@/lib/majors";
 import { describeGroup } from "@/lib/prereqs";
 import { PROGRAMS, getProgram, hasFullPlan, searchPrograms, type Program } from "@/lib/major-directory";
+import { withCourses, MAX_COURSES } from "@/lib/shared-plan";
 import { usePlan } from "@/lib/use-plan";
 import { useProfile } from "@/lib/use-profile";
 
@@ -441,6 +442,12 @@ function NextSemester({ major, profile, courses }: { major: Major; profile: Prog
         <Link href="/plan" className="text-sm font-medium underline underline-offset-4">Open schedule builder</Link>
       </div>
       <p className="mt-1 text-sm text-slate-500">Based on your plan order, what&apos;s offered next term, and EECS prerequisites from the Bulletin. Other subjects&apos; prerequisites aren&apos;t checked, so confirm them before registering.</p>
+      {ids.length >= MAX_COURSES - 1 && (
+        <p className="mt-2 text-sm text-amber-900">
+          {ids.length >= MAX_COURSES ? "Plan full." : "One course slot left."} Linked courses are added together.{" "}
+          <Link href="/plan" className="underline">Manage courses</Link>
+        </p>
+      )}
       {!result ? (
         <p className="mt-4 text-sm text-slate-500">Checking what&apos;s offered…</p>
       ) : result.suggestions.length === 0 && result.notOffered.length === 0 && result.blocked.length === 0 ? (
@@ -454,18 +461,19 @@ function NextSemester({ major, profile, courses }: { major: Major; profile: Prog
                 <div className="mt-3 flex flex-wrap gap-2">
                   {options.slice(0, 4).map((option) => {
                     const added = option.every((id) => ids.includes(id));
+                    const blocked = !withCourses(ids, option);
                     return (
                       <div key={option.join("+")} className="flex items-center overflow-hidden rounded-md border border-slate-200 text-xs">
                         <Link href={`/courses/${option[0]}`} className="px-2 py-1.5 font-mono font-medium text-michigan hover:underline" title={courses?.get(option[0])?.title}>
                           {option.map(courseCode).join(" + ")}
                         </Link>
                         <button
-                          onClick={() => option.forEach(add)}
-                          disabled={added}
-                          aria-label={`Add ${option.map(courseCode).join(" and ")} to my schedule`}
-                          className={`border-l border-slate-200 px-2 py-1.5 font-semibold ${added ? "text-slate-400" : "bg-maize text-michigan hover:bg-maize-dark"}`}
+                          onClick={() => add(option)}
+                          disabled={added || blocked}
+                          aria-label={`${added ? "Added" : blocked ? "Not enough room for" : "Add"} ${option.map(courseCode).join(" and ")}`}
+                          className={`border-l border-slate-200 px-2 py-1.5 font-semibold ${added || blocked ? "text-slate-500" : "bg-maize text-michigan hover:bg-maize-dark"}`}
                         >
-                          {added ? "Added" : "+ Add"}
+                          {added ? "Added" : blocked ? "No room" : "+ Add"}
                         </button>
                       </div>
                     );

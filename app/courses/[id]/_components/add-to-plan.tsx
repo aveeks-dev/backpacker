@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MAX_COURSES } from "@/lib/shared-plan";
 import { usePlan } from "@/lib/use-plan";
 
 export function AddToPlanButton({ courseId }: { courseId: string }) {
@@ -35,6 +36,14 @@ export function AddToPlanButton({ courseId }: { courseId: string }) {
           View plan →
         </Link>
       </div>
+    );
+  }
+
+  if (ids.length >= MAX_COURSES) {
+    return (
+      <Link href="/plan" className="text-sm font-medium text-michigan underline">
+        Plan full · Manage courses
+      </Link>
     );
   }
 
