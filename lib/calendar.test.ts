@@ -124,3 +124,26 @@ test("personal time applies to every selected day and clips overlaps to the actu
     { courseId: "a", day: "Th", start: 645, end: 660 },
   ]);
 });
+
+test("calendar exports omit invalid meetings and normalize duplicate weekdays", () => {
+  const event = { id: "a", title: "Group study", location: "", description: "", days: ["W", "W"] as ScheduleSection["meetings"][number]["days"], start: "22:00", end: "24:00" };
+  const ics = buildIcs([
+    { ...event, days: [] }, { ...event, days: ["bad" as never] },
+    { ...event, start: "21:60" }, { ...event, end: "21:00" },
+    { ...event, end: "22:00" }, { ...event, end: "24:01" }, event,
+  ]);
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 1);
+  assert.match(ics, /BYDAY=WE;UNTIL=/);
+  assert.match(ics, /DTEND;TZID=America\/Detroit:20270114T000000/);
+});
+
+test("reordering and editing blocks preserves event IDs and text boundaries", () => {
+  const a = { id: "night", title: "Study\rRoom", location: "", description: "📕".repeat(50), days: ["M" as const], start: "18:00", end: "19:00" };
+  const b = { ...a, id: "afternoon" };
+  const first = buildIcs([a,b]);
+  const second = buildIcs([b,{ ...a, start: "17:00" }]);
+  assert.deepEqual(first.match(/^UID:.*$/gm), second.match(/^UID:.*$/gm)?.reverse());
+  assert.ok(first.includes("SUMMARY:Study\\nRoom"));
+  assert.ok(first.split("\r\n").every(line => Buffer.byteLength(line) <= 75));
+  assert.ok(first.replace(/\r\n /g, "").includes(a.description));
+});

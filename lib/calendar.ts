@@ -159,7 +159,7 @@ export function weekStats(items: CalendarItem[]): { classMinutes: number; days: 
 
 // ----- .ics export -----
 
-export type IcsEvent = { title: string; location: string; description: string; days: Day[]; start: string; end: string };
+export type IcsEvent = { id?: string; title: string; location: string; description: string; days: Day[]; start: string; end: string };
 
 const ICS_DAYS: Record<Day, string> = { Su: "SU", M: "MO", T: "TU", W: "WE", Th: "TH", F: "FR", S: "SA" };
 const DAY_INDEX: Record<Day, number> = { Su: 0, M: 1, T: 2, W: 3, Th: 4, F: 5, S: 6 };
@@ -187,11 +187,17 @@ const VTIMEZONE = [
 ];
 
 const compactDate = (iso: string) => iso.replace(/-/g, "");
-// An end of 24:00 (from older saved blocks) is written as 23:59:59: hour 24 is invalid in RFC 5545.
-const compactTime = (clock: string) => (clock === "24:00" ? "235959" : clock.replace(":", "").padStart(4, "0") + "00");
+const compactTime = (clock: string) => clock.replace(":", "").padStart(4, "0") + "00";
+const clockPattern = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
+
+export function hasExportTime(event: IcsEvent): boolean {
+  return event.days.length > 0 && event.days.every(day => Object.hasOwn(DAY_INDEX, day))
+    && clockPattern.test(event.start) && (clockPattern.test(event.end) || event.end === "24:00")
+    && toMinutes(event.end) > toMinutes(event.start);
+}
 
 function escapeText(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 
 /** Lines longer than 75 octets continue on the next line, per RFC 5545. */
@@ -226,18 +232,21 @@ export function buildIcs(events: IcsEvent[], term = TERM_DATES, stamp = new Date
   const dtstamp = stamp.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Termtrail//UMich course planner//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${term.label} classes`, ...VTIMEZONE];
   events.forEach((e, i) => {
-    if (e.days.length === 0) return;
+    if (!hasExportTime(e)) return;
+    const days = [...new Set(e.days)];
+    const midnight = e.end === "24:00";
+    const identity = e.id ? encodeURIComponent(e.id) : `${i}-${compactTime(e.start)}`;
     // The first meeting is the earliest of the event's days on or after the first day of classes.
-    const first = Math.min(...e.days.map((d) => (DAY_INDEX[d] - weekday(term.firstDay) + 7) % 7));
+    const first = Math.min(...days.map((d) => (DAY_INDEX[d] - weekday(term.firstDay) + 7) % 7));
     const startDate = addDays(term.firstDay, first);
-    const skipped = term.noClasses.filter((d) => e.days.some((day) => DAY_INDEX[day] === weekday(d)));
+    const skipped = term.noClasses.filter((d) => days.some((day) => DAY_INDEX[day] === weekday(d)));
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${compactDate(term.firstDay)}-${i}-${compactTime(e.start)}@backpacker`,
+      fold(`UID:${compactDate(term.firstDay)}-${identity}@backpacker`),
       `DTSTAMP:${dtstamp}`,
       `DTSTART;TZID=America/Detroit:${compactDate(startDate)}T${compactTime(e.start)}`,
-      `DTEND;TZID=America/Detroit:${compactDate(startDate)}T${compactTime(e.end)}`,
-      `RRULE:FREQ=WEEKLY;BYDAY=${e.days.map((d) => ICS_DAYS[d]).join(",")};UNTIL=${term.untilUtc}`,
+      `DTEND;TZID=America/Detroit:${compactDate(midnight ? addDays(startDate, 1) : startDate)}T${midnight ? "000000" : compactTime(e.end)}`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${days.map((d) => ICS_DAYS[d]).join(",")};UNTIL=${term.untilUtc}`,
       ...(skipped.length ? [fold(`EXDATE;TZID=America/Detroit:${skipped.map((d) => `${compactDate(d)}T${compactTime(e.start)}`).join(",")}`)] : []),
       fold(`SUMMARY:${escapeText(e.title)}`),
       ...(e.location ? [fold(`LOCATION:${escapeText(e.location)}`)] : []),

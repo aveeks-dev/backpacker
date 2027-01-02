@@ -29,7 +29,7 @@ function read(): CalendarState {
       const blocks = Array.isArray(value.blocks)
         ? value.blocks.filter(
             (b: TimeBlock) => b && typeof b.id === "string" && typeof b.label === "string" && isStrings(b.days) && typeof b.start === "string" && typeof b.end === "string",
-          )
+          ).map((block: TimeBlock) => ({ ...block, days: [...new Set(block.days)] }))
         : [];
       parsed = { picks, blocks };
     }
