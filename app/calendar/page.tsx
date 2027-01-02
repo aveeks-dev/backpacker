@@ -9,6 +9,7 @@ import {
   blockItems,
   busyWindows,
   buildIcs,
+  hasExportTime,
   conflictingKeys,
   courseCombos,
   courseStatus,
@@ -162,24 +163,43 @@ export default function CalendarPage() {
     setPicks(() => Object.fromEntries(best.bundles.map((b) => [b.courseId, b.alternatives[0].map((s) => s.number)])) as Picks);
   }
 
-  function exportIcs() {
+  const download = useMemo(() => {
+    const omitted: string[] = [];
     const events: IcsEvent[] = [];
-    for (const c of offered) {
-      for (const s of pickedSections(c, picks)) {
-        for (const m of s.meetings) {
-          events.push({
+    function add(event: IcsEvent, label: string) {
+      if (hasExportTime(event)) events.push(event);
+      else omitted.push(label + " (invalid meeting time)");
+    }
+    for (const c of courses ?? []) {
+      for (const number of new Set(picks[c.id] ?? [])) {
+        const label = c.code + " " + number;
+        const s = c.sections.find(section => section.number === number);
+        if (!s || !s.meetings.length) {
+          omitted.push(label + (s ? " (time not listed)" : " (section unavailable)"));
+          continue;
+        }
+        for (const [index, m] of s.meetings.entries()) {
+          add({
+            id: `class-${c.id}-${s.number}-${index}`,
             title: `${c.code} ${componentLabel(s.component)}`,
             location: m.location,
             description: [`${c.title}`, `Section ${s.number}, class #${s.classNumber}`, s.instructors.length ? `Instructor: ${s.instructors.join(", ")}` : ""].filter(Boolean).join("\n"),
             days: m.days,
             start: m.start,
             end: m.end,
-          });
+          }, label);
         }
       }
     }
-    for (const b of blocks) events.push({ title: b.label, location: "", description: "", days: b.days, start: b.start, end: b.end });
-    const url = URL.createObjectURL(new Blob([buildIcs(events)], { type: "text/calendar" }));
+    for (const b of blocks) {
+      add({ id: "block-" + b.id, title: b.label, location: "", description: "", days: b.days, start: b.start, end: b.end }, b.label);
+    }
+    return { events, omitted };
+  }, [courses, picks, blocks]);
+
+  function exportIcs() {
+    if (!download.events.length) return;
+    const url = URL.createObjectURL(new Blob([buildIcs(download.events)], { type: "text/calendar" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "winter-2027-classes.ics";
@@ -213,7 +233,7 @@ export default function CalendarPage() {
           </button>
           <button
             onClick={exportIcs}
-            disabled={pickedCount === 0}
+            disabled={!download.events.length}
             className="rounded-md bg-maize px-3 py-1.5 text-sm font-semibold text-michigan hover:bg-maize-dark disabled:opacity-40"
           >
             Add to my calendar (.ics)
@@ -233,6 +253,16 @@ export default function CalendarPage() {
         <Stat label="Days on campus" value={String(stats.days)} />
         <Stat label="Conflicts" value={String(countConflicts(placed, conflicts))} tone={conflicts.size ? "bad" : "good"} />
       </div>}
+
+      {ready && download.omitted.length > 0 && (
+        <div role="status" className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="font-semibold">{download.events.length
+            ? `Calendar file includes ${download.events.length} weekly ${download.events.length === 1 ? "event" : "events"}.`
+            : "No timed events to download."}</p>
+          <p className="wrap-anywhere">Excluded from the file: {download.omitted.join(", ")}.</p>
+          <p>Check section times in Wolverine Access or edit your personal blocks.</p>
+        </div>
+      )}
 
       {notice && <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900">{notice}</div>}
 
