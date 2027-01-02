@@ -55,9 +55,15 @@ export function usePlan() {
 
   const clear = useCallback(() => write([]), []);
 
+  // A different tab may have written before its storage event reaches us.
+  // Only edit the snapshot the user actually reviewed.
   const replace = useCallback((next: string[]) => {
-    write(Array.from(new Set(next)));
-  }, []);
+    if (readSnapshot() !== ids) return null;
+    const unique = Array.from(new Set(next));
+    write(unique);
+    const after = readSnapshot();
+    return after.length === unique.length && after.every((id, i) => id === unique[i]) ? after : null;
+  }, [ids]);
 
   return { ids, mounted, add, remove, clear, replace };
 }
