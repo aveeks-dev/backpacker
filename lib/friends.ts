@@ -181,3 +181,28 @@ export function sharedClasses(mine: Picks, theirs: Picks): { courseId: string; s
     .sort()
     .map((courseId) => ({ courseId, sameSections: mine[courseId].filter((n) => theirs[courseId].includes(n)) }));
 }
+
+type Timetable = ReadonlyMap<string, {
+  code: string;
+  sections: { number: string; meetings: { days: Day[] }[] }[];
+}>;
+
+/** Explain gaps in the evidence for availability without exposing private block labels. */
+export function availabilityGaps(picks: Picks, busy: Busy[], courses: Timetable): string[] {
+  const gaps: string[] = [];
+  let hasPicks = false;
+  for (const [id, numbers] of Object.entries(picks)) {
+    const course = courses.get(id);
+    for (const number of new Set(numbers)) {
+      hasPicks = true;
+      const section = course?.sections.find(s => s.number === number);
+      const label = (course?.code ?? id.replace("-", " ").toUpperCase()) + " " + number;
+      if (!section) gaps.push(label + " (unavailable)");
+      else if (!section.meetings.length || section.meetings.some(m => !m.days.length)) {
+        gaps.push(label + " (time not listed)");
+      }
+    }
+  }
+  if (!hasPicks && !busy.length) gaps.push("no schedule entered");
+  return gaps;
+}

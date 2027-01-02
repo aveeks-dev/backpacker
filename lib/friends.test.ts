@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_NAME,
+  availabilityGaps,
   busyFromBlocks,
   busyIntervals,
   cleanName,
@@ -136,4 +137,22 @@ test("shared classes list same sections, or none when they differ", () => {
     { courseId: "math-215", sameSections: [] },
   ]);
   assert.deepEqual(sharedClasses({}, sam.picks), []);
+});
+
+test("unknown and arranged sections make gaps tentative without hiding valid picks", () => {
+  const courses = new Map([["demo-100", { code: "DEMO 100", sections: [
+    { number: "001", meetings: [{ days: ["M" as const] }] },
+    { number: "002", meetings: [] },
+    { number: "003", meetings: [{ days: [] }] },
+  ] }]]);
+  assert.deepEqual(availabilityGaps({ "demo-100": ["001"] }, [], courses), []);
+  assert.deepEqual(availabilityGaps({ "demo-100": ["001","002","003","999","999"], "old-100": ["010"] }, sam.busy, courses), [
+    "DEMO 100 002 (time not listed)", "DEMO 100 003 (time not listed)",
+    "DEMO 100 999 (unavailable)", "OLD 100 010 (unavailable)",
+  ]);
+});
+
+test("busy-only weeks are usable while empty weeks have no evidence of availability", () => {
+  assert.deepEqual(availabilityGaps({}, sam.busy, new Map()), []);
+  assert.deepEqual(availabilityGaps({ "demo-100": [] }, [], new Map()), ["no schedule entered"]);
 });
