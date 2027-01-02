@@ -70,7 +70,10 @@ export function useCalendar() {
   return { ...state, mounted, setPicks, saveBlock, removeBlock, clear };
 }
 
-/** For the schedule generator's "Edit in calendar" button. */
-export function replaceCalendarPicks(picks: Picks) {
-  write({ ...read(), picks });
+/** Refuse a stale preview even if a storage event has not yet arrived. */
+export function replaceCalendarPicks(expected: Picks, picks: Picks) {
+  const current = read();
+  if (current.picks !== expected) return false;
+  write({ ...current, picks });
+  return true;
 }

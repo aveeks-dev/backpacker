@@ -13,7 +13,8 @@ import { useTemporaryStorage } from "@/components/storage-notice";
 import { CourseRetry } from "@/components/course-retry";
 import { usePlanCourses } from "@/lib/use-plan-courses";
 import { replaceCalendarPicks, useCalendar } from "@/lib/use-calendar";
-import { busyWindows, blockOverlaps } from "@/lib/calendar";
+import { calendarChanges } from "@/lib/calendar-changes";
+import { busyWindows, blockOverlaps, type Picks } from "@/lib/calendar";
 import { CourseSearch } from "@/components/course-search";
 import { InstructorLinks } from "@/components/instructor-links";
 import { CampusTag, TransferWarnings, arrivalKey, arrivalNotes } from "@/components/transfer-warnings";
@@ -65,7 +66,8 @@ function PlanPageInner() {
 
   const offered = useMemo(() => courses?.filter((c) => c.sections.length > 0) ?? [], [courses]);
   const notOffered = useMemo(() => courses?.filter((c) => c.sections.length === 0) ?? [], [courses]);
-  const { blocks } = useCalendar();
+  const { blocks, picks } = useCalendar();
+  const [calendarChanged, setCalendarChanged] = useState(false);
   const [ignored, setIgnored] = useState<string[]>([]);
   // A shared link should produce the same default results for every viewer.
   const constraints = useMemo(() => {
@@ -94,11 +96,9 @@ function PlanPageInner() {
     });
   }
 
-  function editInCalendar() {
-    if (!schedule) return;
-    replaceCalendarPicks(Object.fromEntries(schedule.bundles.map((b) => [b.courseId, b.alternatives[0].map((s) => s.number)])));
-    router.push("/calendar");
-  }
+  const proposed = schedule && Object.fromEntries(
+    schedule.bundles.map((bundle) => [bundle.courseId, bundle.alternatives[0].map((section) => section.number)]),
+  );
 
   function removeCourse(id: string) {
     remove(id);
@@ -221,13 +221,20 @@ function PlanPageInner() {
                 codeOf={(id) => offered.find((c) => c.id === id)?.code ?? id}
               />
             )}
-            {schedule && !isViewingShared && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-maize/60 bg-maize/10 px-4 py-2.5 text-sm text-slate-700">
-                <span>Want to choose sections yourself, add work or practice times, or export to your calendar?</span>
-                <button onClick={editInCalendar} className="rounded-md bg-michigan px-3 py-1.5 text-xs font-medium text-white hover:bg-michigan-light">
-                  Edit this schedule in Calendar →
-                </button>
-              </div>
+            {calendarChanged && !isViewingShared && (
+              <p role="alert" className="text-sm text-amber-900">
+                Calendar changed. Check the latest sections before continuing.{" "}
+                <button className="underline" onClick={() => setCalendarChanged(false)}>Dismiss</button>
+              </p>
+            )}
+            {proposed && !isViewingShared && (
+              <CalendarHandoff
+                key={JSON.stringify([picks, blocks, proposed])}
+                current={picks}
+                onStale={() => setCalendarChanged(true)}
+                proposed={proposed}
+                onOpen={() => router.push("/calendar")}
+              />
             )}
             {schedule && <ScheduleGrid blocks={toBlocks(schedule, offered)} />}
             <p className="text-xs text-slate-500">
@@ -686,6 +693,59 @@ function ChosenSections({
         );
       })}
     </ul>
+  );
+}
+
+function CalendarHandoff({ current, proposed, onOpen, onStale }: {
+  current: Picks;
+  proposed: Picks;
+  onOpen: () => void;
+  onStale: () => void;
+}) {
+  const [review, setReview] = useState(false);
+  const changes = calendarChanges(current, proposed);
+  const needsReview = changes.some(({ before }) => before.length);
+  const primary = "rounded-md bg-michigan px-3 py-2.5 text-sm font-medium text-white hover:bg-michigan-light";
+
+  function apply() {
+    if (changes.length && !replaceCalendarPicks(current, proposed)) {
+      setReview(false);
+      onStale();
+      return;
+    }
+    onOpen();
+  }
+
+  return (
+    <section aria-label="Send to Calendar" className="rounded-md border border-maize/60 bg-maize/10 px-4 py-3 text-sm text-slate-700">
+      {review ? (
+        <>
+          <p className="font-semibold">Review changes to Calendar</p>
+          <ul className="my-2 divide-y divide-slate-200 wrap-anywhere">
+            {changes.map(({ id, before, after }) => (
+              <li key={id} className="py-1.5">
+                <strong>{id.replaceAll("-", " ").toUpperCase()}</strong>{" · "}
+                {!after.length ? "Remove " + before.join(", ") : !before.length ? "Add " + after.join(", ")
+                  : "Replace " + before.join(", ") + " with " + after.join(", ")}
+              </li>
+            ))}
+          </ul>
+          <p>Your personal time blocks stay in Calendar.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button className="py-2 font-medium underline" onClick={() => setReview(false)}>Cancel</button>
+            <button className={primary} onClick={apply}>Apply changes</button>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{needsReview ? "This schedule would replace sections you picked in Calendar."
+            : changes.length ? "Edit sections, add personal time or export this schedule." : "These sections are already in Calendar."}</span>
+          <button className={primary} onClick={needsReview ? () => setReview(true) : apply}>
+            {needsReview ? "Review calendar changes" : changes.length ? "Edit this schedule in Calendar →" : "Open Calendar →"}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
