@@ -8,8 +8,7 @@ import { DAY_LABELS, formatClock } from "@/lib/format";
 import { useCalendar } from "@/lib/use-calendar";
 import { usePlan } from "@/lib/use-plan";
 
-// Same cap as the calendar and schedule generator.
-const MAX_COURSES = 8;
+import { MAX_COURSES } from "@/lib/shared-plan";
 const PAGE_SIZE = 30;
 
 const START_TIMES = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"];
@@ -121,8 +120,7 @@ export function FitsFinder({ departments, termLabel }: { departments: string[]; 
   }
 
   function addToWeek(course: FitResult, option: FitOption) {
-    if (full) return;
-    plan.add(course.id);
+    if (full || !plan.add(course.id)) return;
     calendar.setPicks((cur) => ({ ...cur, [course.id]: option.sections.map((s) => s.number) }));
     setAdded({ id: course.id, code: course.code });
   }
@@ -249,7 +247,7 @@ export function FitsFinder({ departments, termLabel }: { departments: string[]; 
               {shown.total.toLocaleString()} course{shown.total === 1 ? "" : "s"} fit{shown.total === 1 ? "s" : ""}
               {!current && " · updating…"}
             </span>
-            {full && <span className="text-amber-700">Your week has {MAX_COURSES} courses, the most it can hold.</span>}
+            {full && <span className="text-amber-700">Your week is full. Remove a course before adding another.</span>}
           </div>
           {shown.total === 0 ? (
             <div className="rounded-md border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
@@ -313,7 +311,7 @@ function FitCard({ course, full, onAdd }: { course: FitResult; full: boolean; on
             <button
               onClick={() => onAdd(o)}
               disabled={full}
-              title={full ? `Your week already has ${MAX_COURSES} courses` : "Add these sections to your calendar"}
+              title={full ? `Your week has reached the ${MAX_COURSES}-course limit` : "Add these sections to your calendar"}
               className="shrink-0 rounded-md border border-michigan px-2 py-1 font-medium text-michigan hover:bg-michigan hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-michigan"
             >
               Add to my week

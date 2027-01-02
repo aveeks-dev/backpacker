@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_COURSES } from "@/lib/shared-plan";
 import { useState } from "react";
 
 export function ShareButton({ ids }: { ids: string[] }) {
@@ -18,7 +19,7 @@ export function ShareButton({ ids }: { ids: string[] }) {
     }
   }
 
-  if (ids.length === 0) return null;
+  if (ids.length === 0 || ids.length > MAX_COURSES) return null;
 
   return (
     <button

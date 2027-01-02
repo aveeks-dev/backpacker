@@ -1,5 +1,6 @@
 "use client";
 
+import { withCourses } from "./shared-plan";
 import { storedValue } from "./browser-storage";
 
 import { useCallback, useSyncExternalStore } from "react";
@@ -44,9 +45,12 @@ export function usePlan() {
     () => false,
   );
 
-  const add = useCallback((id: string) => {
+  const add = useCallback((request: string | readonly string[]) => {
     const cur = readSnapshot();
-    if (!cur.includes(id)) write([...cur, id]);
+    const next = withCourses(cur, typeof request === "string" ? [request] : request);
+    if (!next) return false;
+    if (next.length !== cur.length) write(next);
+    return true;
   }, []);
 
   const remove = useCallback((id: string) => {

@@ -5,14 +5,19 @@ export function parseSharedPlan(raw: string | null) {
   return Array.from(new Set(raw.split(",").map((id) => id.trim()).filter(Boolean)));
 }
 
+/** Add a whole requirement or none of it. Never trim an existing plan. */
+export function withCourses(saved: string[], requested: readonly string[]) {
+  const next = Array.from(new Set([...saved, ...requested]));
+  return next.length <= MAX_COURSES ? next : null;
+}
+
 export function comparePlans(saved: string[], shared: string[]) {
   const added = shared.filter((id) => !saved.includes(id));
   const removed = saved.filter((id) => !shared.includes(id));
-  const merged = [...saved, ...added];
   return {
     added,
     removed,
-    merged: merged.length <= MAX_COURSES ? merged : null,
+    merged: withCourses(saved, added),
     same: !added.length && !removed.length,
   };
 }
